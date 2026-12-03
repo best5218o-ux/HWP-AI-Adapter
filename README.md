@@ -10,7 +10,9 @@
 
 ![시연](docs/img/demo.gif)
 
-▶ 60초 시연 영상: https://youtu.be/kltDEGRZXh4 · 30초 쇼츠: https://youtube.com/shorts/Hh4zzo-w31U
+![한컴 HWPX 변환기·kordoc과 비교 — 한컴 HWPX 변환기 1.0.0.95(행안부 배포), kordoc 4.25.41(2026-12-04 직접 실측). 5.x 문서 변환 정확도는 세 도구 모두 높음](docs/img/compare.png)
+
+▶ 60초 시연 영상: https://youtu.be/kltDEGRZXh4 · 40초 쇼츠: https://youtube.com/shorts/2uwQM50iWks
 ▶ 내려받기: [Releases](https://github.com/best5218o-ux/HWP-AI-Adapter/releases) 의 `hwpai-portable-win64.zip`
 
 ## 왜 만들었나
