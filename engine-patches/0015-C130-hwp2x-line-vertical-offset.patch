@@ -1,0 +1,81 @@
+From 5402ca5ab6437c35f6bc5e2aa2126cd30c529a38 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 29 Nov 2026 00:01:35 +0900
+Subject: [PATCH] =?UTF-8?q?[hwpai=20C130]=20HWP=202.x=20=EC=84=A0=20?=
+ =?UTF-8?q?=EA=B0=9C=EC=B2=B4=20=EC=84=B8=EB=A1=9C=20=EC=9C=84=EC=B9=98:?=
+ =?UTF-8?q?=20=EC=A4=84=20=EB=86=92=EC=9D=B4=20<=20=EB=8C=80=ED=91=9C=20?=
+ =?UTF-8?q?=EA=B8=80=EC=9E=90=20=ED=81=AC=EA=B8=B0=EB=A9=B4=20=EA=B7=B8=20?=
+ =?UTF-8?q?=EB=B9=84=EC=9C=A8=EB=A1=9C=20=EC=A4=84=EC=9D=B8=EB=8B=A4?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+한글 2024 정답지(옛 실물 선 21개) 전부 일치 — v21_05 1416→1132.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LTngWMttZT8jYWigepEnCJ
+---
+ src/parser/hwp3/mod.rs | 26 ++++++++++++++++++++++++++
+ 1 file changed, 26 insertions(+)
+
+diff --git a/src/parser/hwp3/mod.rs b/src/parser/hwp3/mod.rs
+index 5d647d1ac..e9feb0d7d 100644
+--- a/src/parser/hwp3/mod.rs
++++ b/src/parser/hwp3/mod.rs
+@@ -3763,6 +3763,8 @@ fn parse_paragraph_list_inner(
+         let mut hwp3_interior = vec![false; para_info.char_count as usize];
+         let mut utf16_len = 0;
+ 
++        // [hwpai C130] 선(특수 문자 14)의 세로 위치 보정에 쓸 (컨트롤 번호, 글자 위치)
++        let mut hwpai_line_anchors: Vec<(usize, usize)> = Vec::new();
+         let mut i = 0;
+         while i < para_info.char_count as usize {
+             let ctrl_start_idx = i;
+@@ -3837,6 +3839,7 @@ fn parse_paragraph_list_inner(
+                         }
+                     }
+                     _ => {
++                        let controls_before = controls.len();
+                         let (next_i, next_utf16_len, break_char_loop) = parse_object_control_char(
+                             body_cursor,
+                             doc_char_shapes,
+@@ -3863,6 +3866,9 @@ fn parse_paragraph_list_inner(
+                                 use_decrypted_layout_contract,
+                             },
+                         )?;
++                        if ch == 14 && controls.len() == controls_before + 1 {
++                            hwpai_line_anchors.push((controls_before, ctrl_start_idx));
++                        }
+                         i = next_i;
+                         utf16_len = next_utf16_len;
+                         for k in (ctrl_start_idx + 1)..i.min(hwp3_interior.len()) {
+@@ -3922,6 +3928,26 @@ fn parse_paragraph_list_inner(
+         para.para_shape_id = para_shape_id;
+         para.char_offsets = char_offsets;
+         para.text = text_string;
++        // [hwpai C130] 선 개체의 세로 위치: 선이 놓인 줄의 줄 높이가 문단 대표 글자 크기보다 작으면 한글은
++        // 저장된 세로 오프셋에 (줄 높이 ÷ 대표 글자 크기)를 곱해 올린다(소수 버림, 줄이기만 한다).
++        // 정답지 v21_05: 1416 HU·줄 높이 200·대표 250 → 1132. 줄 높이 350·대표 250 인 선 2개와
++        // 줄 높이 = 대표 크기인 선 18개는 그대로다(옛 실물 21개 전부 일치).
++        for (ci, pos) in hwpai_line_anchors {
++            let Some(line) = line_infos.iter().rev().find(|l| (l.start_pos as usize) <= pos) else {
++                continue;
++            };
++            let rep = para_info.rep_char_shape.size as i64;
++            let li = line.line_height as i64;
++            if rep <= 0 || li <= 0 || li >= rep {
++                continue;
++            }
++            if let Some(crate::model::control::Control::Shape(shape)) = controls.get_mut(ci) {
++                let common = shape.common_mut();
++                let v = common.vertical_offset as i32 as i64;
++                common.vertical_offset = ((v * li) / rep) as i32 as u32;
++            }
++        }
++
+         para.controls = controls;
+         para.ctrl_data_records = ctrl_data_records;
+         // [#4680] HWP3 문단 레코드의 `style_index` 는 지금까지 읽고 버려졌다. 그래서
+-- 
+2.43.0
+

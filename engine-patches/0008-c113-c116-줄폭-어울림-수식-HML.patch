@@ -1,0 +1,605 @@
+From 22fc200aae2b9ca0177e49b55645af92542f604f Mon Sep 17 00:00:00 2001
+From: hwpai <best5218o@users.noreply.github.com>
+Date: Sat, 28 Nov 2026 06:02:26 +0900
+Subject: [PATCH] =?UTF-8?q?[hwpai=20=EB=A1=9C=EC=BB=AC]=20C113~C116:=20HML?=
+ =?UTF-8?q?=20=EB=B9=88=20=ED=96=89=C2=B7=EC=97=B4=20=EC=95=95=EC=B6=95,?=
+ =?UTF-8?q?=20HWP3=20=EA=B0=80=EB=A1=9C=20=EC=9A=A9=EC=A7=80=20=EC=A4=84?=
+ =?UTF-8?q?=20=ED=8F=AD=C2=B7=EC=A4=84=20=ED=8F=AD=20=ED=95=98=ED=95=9C=20?=
+ =?UTF-8?q?1440,=20=EC=88=98=EC=8B=9D=20=EC=8A=A4=ED=81=AC=EB=A6=BD?=
+ =?UTF-8?q?=ED=8A=B8=20CRLF=C2=B7=ED=95=98=EC=9D=B4=ED=94=88,=20=EC=96=B4?=
+ =?UTF-8?q?=EC=9A=B8=EB=A6=BC=20=EA=B5=AC=EC=97=AD(=EC=9C=84=EC=B9=98=200?=
+ =?UTF-8?q?=C2=B7=ED=91=9C=C2=B7=EC=97=AC=EB=B0=B1=C2=B7=EC=97=AC=EB=9F=AC?=
+ =?UTF-8?q?=20=EA=B0=9C=EC=B2=B4=20=EA=B5=90=EC=A7=91=ED=95=A9=C2=B7?=
+ =?UTF-8?q?=EC=BA=A1=EC=85=98=C2=B7=EA=B0=9C=EC=B2=B4=20=EC=A4=84=EB=B6=80?=
+ =?UTF-8?q?=ED=84=B0)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LTngWMttZT8jYWigepEnCJ
+---
+ src/parser/hml/adapter.rs   |  65 ++++++-
+ src/parser/hwp3/equation.rs |   8 +-
+ src/parser/hwp3/mod.rs      | 347 +++++++++++++++++++++++++++++-------
+ 3 files changed, 356 insertions(+), 64 deletions(-)
+
+diff --git a/src/parser/hml/adapter.rs b/src/parser/hml/adapter.rs
+index f04a5c4ea..105dea5ac 100644
+--- a/src/parser/hml/adapter.rs
++++ b/src/parser/hml/adapter.rs
+@@ -720,7 +720,7 @@ fn resolved_coords(coords: [i32; 4], extent: i32) -> [i32; 4] {
+     }
+ }
+ 
+-fn into_table(source: HmlTable) -> Result<Control, HmlError> {
++fn into_table(mut source: HmlTable) -> Result<Control, HmlError> {
+     let mut cells = Vec::with_capacity(source.cells.len());
+     for source_cell in source.cells {
+         let paragraphs = source_cell
+@@ -746,6 +746,27 @@ fn into_table(source: HmlTable) -> Result<Control, HmlError> {
+             ..Default::default()
+         });
+     }
++    // [hwpai] 어떤 칸도 시작하지도 덮지도 않는 행·열(칸 주소의 빈 번호)을 접는다.
++    // HML 문서 가운데 RowCount=4 인데 칸의 RowAddr 가 0·2·3·4 로 1 이 비어 있고
++    // 행 범위가 5 까지 넘친다. 빈 번호를 접으면 0~3 의 4행이 되어 선언과 맞고 빈 칸·겹침이 없다.
++    // 칸이 하나도 없는 행은 표에 존재할 수 없으므로 접어도 내용·경계가 바뀌지 않는다.
++    hwpai_compact_unused_axes(&mut cells);
++    let max_row_end = cells
++        .iter()
++        .map(|c| u32::from(c.row) + u32::from(c.row_span.max(1)))
++        .max()
++        .unwrap_or(0);
++    let max_col_end = cells
++        .iter()
++        .map(|c| u32::from(c.col) + u32::from(c.col_span.max(1)))
++        .max()
++        .unwrap_or(0);
++    if max_row_end > u32::from(source.row_count) && max_row_end <= u32::from(u16::MAX) {
++        source.row_count = max_row_end as u16;
++    }
++    if max_col_end > u32::from(source.col_count) && max_col_end <= u32::from(u16::MAX) {
++        source.col_count = max_col_end as u16;
++    }
+     // [#2833] row_count 는 <TABLE RowCount="..."> 를 검증 없이 받은 u16 이다.
+     // 종전 코드는 row_count 만큼 순회하며 매 행마다 cells 전체를 다시 스캔해
+     // O(row_count × cells.len()) 이었다 — RowCount 만 부풀린 입력이 파싱 자체를
+@@ -779,3 +800,45 @@ fn into_table(source: HmlTable) -> Result<Control, HmlError> {
+     table.rebuild_grid();
+     Ok(Control::Table(Box::new(table)))
+ }
++
++/// [hwpai] 칸이 하나도 걸치지 않는 행·열 번호를 없애고 뒤 번호를 당긴다.
++fn hwpai_compact_unused_axes(cells: &mut [Cell]) {
++    fn compact(cells: &mut [Cell], get: fn(&Cell) -> (u16, u16), set: fn(&mut Cell, u16)) {
++        let end = cells
++            .iter()
++            .map(|c| {
++                let (a, n) = get(c);
++                usize::from(a) + usize::from(n.max(1))
++            })
++            .max()
++            .unwrap_or(0);
++        if end == 0 || end > 65_535 {
++            return;
++        }
++        let mut used = vec![false; end];
++        for c in cells.iter() {
++            let (a, n) = get(c);
++            for i in usize::from(a)..usize::from(a) + usize::from(n.max(1)) {
++                used[i] = true;
++            }
++        }
++        if used.iter().all(|u| *u) {
++            return;
++        }
++        let mut map = vec![0u16; end + 1];
++        let mut next = 0u16;
++        for (i, u) in used.iter().enumerate() {
++            map[i] = next;
++            if *u {
++                next += 1;
++            }
++        }
++        map[end] = next;
++        for c in cells.iter_mut() {
++            let (a, _) = get(c);
++            set(c, map[usize::from(a)]);
++        }
++    }
++    compact(cells, |c| (c.row, c.row_span), |c, v| c.row = v);
++    compact(cells, |c| (c.col, c.col_span), |c, v| c.col = v);
++}
+diff --git a/src/parser/hwp3/equation.rs b/src/parser/hwp3/equation.rs
+index dded4d0c1..f802fd723 100644
+--- a/src/parser/hwp3/equation.rs
++++ b/src/parser/hwp3/equation.rs
+@@ -6,8 +6,10 @@ pub(super) fn from_box(table: Table, baseline_1800dpi: u16) -> Equation {
+     let mut script = String::new();
+     if let Some(cell) = table.cells.first() {
+         for paragraph in &cell.paragraphs {
+-            script.push_str(&paragraph.text);
+-            script.push('\n');
++            // [hwpai] 한글 2024 가 3.0 수식을 HWPX 로 저장한 정답지: 문단마다 뒤에 CR LF, 앞뒤 공백 유지,
++            // HWP3 하이픈 코드(U+00AD)는 빈칸으로 둔다.
++            script.push_str(&paragraph.text.replace('\u{00AD}', " "));
++            script.push_str("\r\n");
+         }
+     }
+     // HWP3 1800dpi 길이 → 7200dpi HU → 상자 높이의 백분율.
+@@ -20,7 +22,7 @@ pub(super) fn from_box(table: Table, baseline_1800dpi: u16) -> Equation {
+     };
+     Equation {
+         common: table.common,
+-        script: script.trim().to_owned(),
++        script,
+         // HWP3의 별도 수식 기본 크기. 본문 글꼴 크기와 독립이며 한컴 Print/저장본과 대조했다.
+         font_size: 1200,
+         font_name: "HYhwpEQ".to_owned(),
+diff --git a/src/parser/hwp3/mod.rs b/src/parser/hwp3/mod.rs
+index d4e945caa..516af5276 100644
+--- a/src/parser/hwp3/mod.rs
++++ b/src/parser/hwp3/mod.rs
+@@ -1075,7 +1075,9 @@ fn hwp3_para_line_box(
+     let right = margin_right.max(0);
+     let start = left.min(column_width_hu.max(0));
+     let width = column_width_hu.saturating_sub(start).saturating_sub(right);
+-    (start, width.max(0))
++    // [hwpai] 한글 2024 는 줄 폭을 1440(=0.2인치) 아래로 두지 않는다. 정답지 39건의 줄 2,500여 개 가운데
++    // 1440 미만은 하나도 없고, 좁은 칸(계산 폭 1016~1436)의 줄은 모두 1440 이다(358줄).
++    (start, width.max(1440))
+ }
+ 
+ /// HWP3는 Square(어울림) 그림의 저장 line segment에 그림과 글자 사이 기본 여백을
+@@ -1083,6 +1085,28 @@ fn hwp3_para_line_box(
+ /// 추가한 좌표를 사용한다.
+ const HWP3_SQUARE_WRAP_TEXT_GAP_HU: i32 = 640;
+ 
++/// [hwpai] 어울림 개체의 세로 점유에 들어가는 위·아래 캡션 높이(캡션 간격 + 캡션 줄).
++fn hwp3_wrap_caption_extent(cap: &Option<crate::model::shape::Caption>) -> i32 {
++    match cap {
++        Some(c)
++            if matches!(
++                c.direction,
++                crate::model::shape::CaptionDirection::Top
++                    | crate::model::shape::CaptionDirection::Bottom
++            ) =>
++        {
++            let lines: i32 = c
++                .paragraphs
++                .iter()
++                .flat_map(|p| p.line_segs.iter())
++                .map(|l| l.line_height + l.line_spacing.max(0))
++                .sum();
++            i32::from(c.spacing) + lines
++        }
++        _ => 0,
++    }
++}
++
+ fn hwp3_square_wrap_occupied_width(
+     width: i32,
+     right: i32,
+@@ -1338,6 +1362,26 @@ thread_local! {
+     static HWPAI_FIRST_COLUMN_DEF: std::cell::Cell<Option<(u8, u8, u16)>> =
+         const { std::cell::Cell::new(None) };
+     static HWPAI_FIRST_COLUMN_SEEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
++    /// [hwpai] 개체(표·그림·그리기) 상자 주소 → 문단 안 HWP3 글자(hchar) 위치. 글자처럼 취급하지
++    /// 않는 개체는 공통 IR 에 위치 슬롯이 없어, 어울림 구역이 시작되는 줄을 찾을 때 쓴다.
++    static HWPAI_OBJECT_HCHAR_POS: std::cell::RefCell<std::collections::HashMap<usize, usize>> =
++        std::cell::RefCell::new(std::collections::HashMap::new());
++}
++
++/// [hwpai] 공통 IR 컨트롤의 상자 주소(위치 표의 열쇠).
++fn hwpai_object_key(control: &crate::model::control::Control) -> Option<usize> {
++    use crate::model::control::Control;
++    match control {
++        Control::Table(t) => Some(&**t as *const _ as usize),
++        Control::Picture(p) => Some(&**p as *const _ as usize),
++        Control::Shape(sh) => Some(&**sh as *const _ as usize),
++        _ => None,
++    }
++}
++
++fn hwpai_object_hchar_pos(control: &crate::model::control::Control) -> Option<usize> {
++    let key = hwpai_object_key(control)?;
++    HWPAI_OBJECT_HCHAR_POS.with(|m| m.borrow().get(&key).copied())
+ }
+ 
+ fn hwp3_default_body_column_def() -> crate::model::page::ColumnDef {
+@@ -2614,6 +2658,7 @@ fn parse_object_control_char(
+         use_decrypted_layout_contract,
+         ..
+     } = scan;
++    let hwpai_entry_hchar = i;
+     let header_val1 = match body_cursor.read_u32::<LittleEndian>() {
+         Ok(v) => v,
+         Err(_) => return Ok((i, utf16_len, true)),
+@@ -2966,6 +3011,13 @@ fn parse_object_control_char(
+     }
+     ctrl_data_records.push(None);
+ 
++    if controls.len() > controls_len_before_object {
++        if let Some(key) = controls.last().and_then(hwpai_object_key) {
++            HWPAI_OBJECT_HCHAR_POS.with(|m| {
++                m.borrow_mut().insert(key, hwpai_entry_hchar);
++            });
++        }
++    }
+     // [#4957] 여기서 슬롯 폭을 확정한다. 위 `controls.push` 가 조건부라, 컨트롤이 실제로
+     // 생겼을 때만 8유닛 슬롯을 세고 가시 글자를 남기지 않는다. 컨트롤이 안 생긴 경로는
+     // 종전 동작(1유닛 + 자리표시 글자)을 그대로 둔다 — 슬롯만 넓히면 "컨트롤 없는 갭" 이
+@@ -3555,6 +3607,8 @@ fn parse_paragraph_list_inner(
+     // Square wrap 그림 어울림 구역: (column_start, segment_width, pgy_start, pgy_end)
+     // 떠다니는 Square wrap 그림 문단을 만나면 갱신, pgy가 pgy_end를 넘으면 초기화.
+     let mut active_wrap_zone: Option<(i32, i32, u16, u16)> = None;
++    // [hwpai] 일반 HWP3 의 이어지는 어울림 구역 전부 (교집합으로 쓴다).
++    let mut active_wrap_zones: Vec<(i32, i32, u16, u16)> = Vec::new();
+     // [Task #604 Stage A+D] Square wrap 그림 영역 끝 vpos (HU, section 누적 절대값).
+     // wrap zone 안 LineSeg 의 vpos 가 본 값을 넘으면 cs/sw=0/full 전환.
+     // 0 = wrap zone 비활성. 새 그림 만나면 (anchor 시작 vpos + total_height) 로 갱신.
+@@ -3920,52 +3974,108 @@ fn parse_paragraph_list_inner(
+         // 이 문단에 Square wrap 그림이 있으면 구역 좌표(pgy_start, pgy_end) 계산.
+         // horizontal_offset은 용지(paper) 기준 절대 좌표(HU).
+         // column-relative로 변환하여 그림이 왼쪽이면 텍스트가 오른쪽에, 오른쪽이면 왼쪽에 흐르게 함.
+-        let pic_wrap_zone: Option<(i32, i32, u16, u16)> = para.controls.iter().find_map(|c| {
+-            if let crate::model::control::Control::Picture(pic) = c {
+-                if !pic.common.treat_as_char
+-                    && matches!(pic.common.text_wrap, crate::model::shape::TextWrap::Square)
+-                    && pic.common.horizontal_offset > 0
+-                {
+-                    use crate::model::shape::HorzRelTo;
+-                    let h_off = pic.common.horizontal_offset as i32;
+-                    let pic_w = hwp3_square_wrap_occupied_width(
+-                        pic.common.width as i32,
+-                        pic.common.margin.right as i32,
+-                        use_decrypted_layout_contract,
+-                    );
+-
+-                    // 용지 기준 오프셋을 컬럼 기준으로 변환
+-                    let pic_left_col = match pic.common.horz_rel_to {
+-                        HorzRelTo::Paper => h_off - body_left_hu,
+-                        _ => h_off, // Para/Page: 이미 컬럼 기준으로 간주
+-                    };
+-                    let (cs, sw) = hwp3_square_wrap_line_box(
+-                        pic_left_col,
+-                        pic_w,
+-                        para_line_box,
+-                        column_width_hu,
+-                        use_decrypted_layout_contract,
+-                    )?;
+-
+-                    let v_off_hunit = (pic.common.vertical_offset / 4) as u16;
+-                    let h_hunit = (pic.common.height / 4) as u16;
+-                    // Para-relative: v_off는 문단 기준 상대 좌표 → first_pgy_here에 더함
+-                    // Paper/Page-relative: v_off는 용지 기준 절대 좌표 → pgy와 직접 비교
+-                    let pgy_start = match pic.common.vert_rel_to {
+-                        crate::model::shape::VertRelTo::Para => {
+-                            first_pgy_here.saturating_add(v_off_hunit)
+-                        }
+-                        _ => v_off_hunit,
+-                    };
+-                    let pgy_end = pgy_start.saturating_add(h_hunit);
+-                    Some((cs, sw, pgy_start, pgy_end))
+-                } else {
+-                    None
++        // [hwpai] 한글 2024 정답지(2.0·2.1, 40건)에서 확인한 어울림(SQUARE) 규칙:
++        //  - 개체 위치(horzOffset)는 바깥 여백을 포함한 바깥 상자의 왼쪽이다. 왼쪽 개체 옆 글줄은
++        //    offset + 왼쪽 여백 + 폭 + 오른쪽 여백에서, 오른쪽 개체 옆 글줄은 offset 까지 쓴다
++        //    (v20_10: 4252 그림·여백 852 → 줄 시작 5956, 5384+852+14172+1984 → 22392).
++        //  - 위치 0(단 왼쪽 끝) 개체와 표(오른쪽 정렬 포함)도 글줄을 좁힌다(v21_09 표 → 13492).
++        //  - 여러 개체가 겹쳐 걸리면 좁힌 폭의 교집합을 쓴다(v20_10 375~377: 5956~29764).
++        //  - 세로 범위는 위 여백 + 높이 + 아래 여백 + 캡션(간격 + 캡션 줄)이고, 개체 글자가 있는
++        //    줄부터 걸린다(v21_09 첫 줄은 전폭).
++        let control_positions = para.control_utf16_positions();
++        let line_index_of = |pos: u32| -> usize {
++            let mut idx = 0usize;
++            for (k, l) in line_infos.iter().enumerate() {
++                let ls = (l.start_pos as usize)
++                    .min(hwp3_char_to_utf16_pos.len().saturating_sub(1));
++                let start = hwp3_char_to_utf16_pos.get(ls).copied().unwrap_or(0);
++                if start <= pos {
++                    idx = k;
+                 }
++            }
++            idx
++        };
++        let caption_extent = hwp3_wrap_caption_extent;
++        let mut pic_wrap_zones: Vec<(i32, i32, u16, u16, usize)> = Vec::new();
++        for (ci, c) in para.controls.iter().enumerate() {
++            use crate::model::control::Control;
++            let (common, caption) = match c {
++                Control::Picture(pic) => (&pic.common, &pic.caption),
++                Control::Table(t) if !use_decrypted_layout_contract => (&t.common, &t.caption),
++                _ => continue,
++            };
++            if common.treat_as_char
++                || !matches!(common.text_wrap, crate::model::shape::TextWrap::Square)
++                || (use_decrypted_layout_contract && common.horizontal_offset == 0)
++            {
++                continue;
++            }
++            use crate::model::shape::{HorzAlign, HorzRelTo};
++            let ml = if use_decrypted_layout_contract { 0 } else { common.margin.left as i32 };
++            let pic_w = ml.saturating_add(hwp3_square_wrap_occupied_width(
++                common.width as i32,
++                common.margin.right as i32,
++                use_decrypted_layout_contract,
++            ));
++            let h_off = common.horizontal_offset as i32;
++            // 용지 기준 오프셋을 컬럼 기준으로 변환
++            let pic_left_col = match common.horz_rel_to {
++                HorzRelTo::Paper => h_off - body_left_hu,
++                _ if use_decrypted_layout_contract => h_off,
++                _ => match common.horz_align {
++                    HorzAlign::Right | HorzAlign::Outside => line_width_hu - pic_w - h_off,
++                    HorzAlign::Center => (line_width_hu - pic_w) / 2 + h_off,
++                    _ => h_off, // Para/Page: 이미 컬럼 기준으로 간주
++                },
++            };
++            let Some((cs, sw)) = hwp3_square_wrap_line_box(
++                pic_left_col,
++                pic_w,
++                para_line_box,
++                if use_decrypted_layout_contract { column_width_hu } else { line_width_hu },
++                use_decrypted_layout_contract,
++            ) else {
++                continue;
++            };
++            let anchor_line = if use_decrypted_layout_contract {
++                0
+             } else {
+-                None
++                match hwpai_object_hchar_pos(c) {
++                    Some(h) => line_infos
++                        .iter()
++                        .rposition(|l| (l.start_pos as usize) <= h)
++                        .unwrap_or(0),
++                    None => control_positions.get(ci).map(|&p| line_index_of(p)).unwrap_or(0),
++                }
++            };
++            let anchor_pgy = line_infos
++                .get(anchor_line)
++                .map(|l| l.pgy)
++                .unwrap_or(first_pgy_here);
++            let v_off_hunit = (common.vertical_offset / 4) as u16;
++            let extent_hu = if use_decrypted_layout_contract {
++                common.height as i32
++            } else {
++                common.margin.top as i32
++                    + common.height as i32
++                    + common.margin.bottom as i32
++                    + caption_extent(caption)
++            };
++            let h_hunit = (extent_hu.max(0) / 4).min(u16::MAX as i32) as u16;
++            // Para-relative: v_off는 문단 기준 상대 좌표 → 개체 글자가 있는 줄 위치에 더함
++            // Paper/Page-relative: v_off는 용지 기준 절대 좌표 → pgy와 직접 비교
++            let pgy_start = match common.vert_rel_to {
++                crate::model::shape::VertRelTo::Para => anchor_pgy.saturating_add(v_off_hunit),
++                _ => v_off_hunit,
++            };
++            let pgy_end = pgy_start.saturating_add(h_hunit);
++            pic_wrap_zones.push((cs, sw, pgy_start, pgy_end, anchor_line));
++            if use_decrypted_layout_contract {
++                break; // 종전 계약: 문단의 첫 Square 그림 하나만 쓴다
+             }
+-        });
++        }
++        let pic_wrap_zone: Option<(i32, i32, u16, u16)> =
++            pic_wrap_zones.first().map(|&(cs, sw, a, b, _)| (cs, sw, a, b));
+ 
+         // 페이지 경계 여부 (pgy 감소 = 새 페이지)
+         // [Task #604 Stage D-2] 명시적 페이지 break (이전 para flags&0x02) 도 포함.
+@@ -3980,6 +4090,11 @@ fn parse_paragraph_list_inner(
+         } else {
+             active_wrap_zone
+         });
++        // [hwpai] 일반 HWP3: 이전 문단에서 이어진 구역과 이 문단의 구역을 모두 줄마다 겹쳐 본다.
++        if is_page_break {
++            active_wrap_zones.clear();
++        }
++        let carried_zones: Vec<(i32, i32, u16, u16)> = active_wrap_zones.clone();
+ 
+         // active_wrap_zone 갱신
+         if let Some(new_zone) = pic_wrap_zone {
+@@ -3989,17 +4104,47 @@ fn parse_paragraph_list_inner(
+                 active_wrap_zone = None;
+             }
+         }
++        if !use_decrypted_layout_contract {
++            active_wrap_zones.extend(pic_wrap_zones.iter().map(|&(cs, sw, a, b, _)| (cs, sw, a, b)));
++            active_wrap_zones.retain(|&(_, _, _, pgy_end)| last_pgy_here < pgy_end);
++        }
++        // 줄 하나에 걸리는 구역들의 교집합. 걸리는 구역이 없으면 None.
++        let general_line_box = |line_index: usize, pgy: u16| -> Option<(i32, i32)> {
++            let mut hit = false;
++            let mut start = para_line_box.0;
++            let mut end = para_line_box.0 + para_line_box.1;
++            let zones = carried_zones
++                .iter()
++                .filter(|z| pgy < z.3)
++                .copied()
++                .chain(
++                    pic_wrap_zones
++                        .iter()
++                        .filter(|z| line_index >= z.4 && pgy < z.3)
++                        .map(|&(cs, sw, a, b, _)| (cs, sw, a, b)),
++                );
++            for (cs, sw, _, _) in zones {
++                hit = true;
++                start = start.max(cs);
++                end = end.min(cs + sw);
++            }
++            hit.then_some((start, (end - start).max(0)))
++        };
+ 
+         let mut line_segs = Vec::with_capacity(line_infos.len().max(1));
+         if line_infos.is_empty() {
+             // line_infos 없음: first_pgy_here로 구역 판정
+-            let cs_sw = current_zone.and_then(|(cs, sw, pgy_start, pgy_end)| {
+-                if first_pgy_here >= pgy_start && first_pgy_here < pgy_end {
+-                    Some((cs, sw))
+-                } else {
+-                    None
+-                }
+-            });
++            let cs_sw = if use_decrypted_layout_contract {
++                current_zone.and_then(|(cs, sw, pgy_start, pgy_end)| {
++                    if first_pgy_here >= pgy_start && first_pgy_here < pgy_end {
++                        Some((cs, sw))
++                    } else {
++                        None
++                    }
++                })
++            } else {
++                general_line_box(0, first_pgy_here)
++            };
+             let (column_start, segment_width) = cs_sw.unwrap_or(para_line_box);
+             line_segs.push(LineSeg {
+                 text_start: 0,
+@@ -4169,13 +4314,17 @@ fn parse_paragraph_list_inner(
+                 // 본질: 후속 wrap text 문단은 anchor 그림 우측에 정합 배치되어야 하며,
+                 // pgy_start 미만의 줄도 wrap zone 의 일부. pgy_end 만 가드해 그림 아래로
+                 // 흘러간 줄 (cs=0 인 정상 줄) 만 wrap zone 외 판정.
+-                let line_cs_sw = current_zone.and_then(|(cs, sw, _pgy_start, pgy_end)| {
+-                    if pic_wrap_zone.is_some() || linfo.pgy < pgy_end {
+-                        Some((cs, sw))
+-                    } else {
+-                        None
+-                    }
+-                });
++                let line_cs_sw = if use_decrypted_layout_contract {
++                    current_zone.and_then(|(cs, sw, _pgy_start, pgy_end)| {
++                        if pic_wrap_zone.is_some() || linfo.pgy < pgy_end {
++                            Some((cs, sw))
++                        } else {
++                            None
++                        }
++                    })
++                } else {
++                    general_line_box(line_index, linfo.pgy)
++                };
+                 let (column_start, segment_width) = line_cs_sw.unwrap_or(para_line_box);
+ 
+                 // [Task #604 Stage A+D] HWP3 본질 유지: lh / ls 그대로 (Stage 5 B-2 revert).
+@@ -4514,6 +4663,7 @@ fn parse_paragraph_list_inner(
+                 sw: i32,
+                 paper_top: bool,
+             }
++            let prior_wrap_zone_end_vpos = wrap_zone_end_vpos;
+             let pic_anchor: Option<AnchorInfo> = para.controls.iter().find_map(|c| {
+                 let pic_common = match c {
+                     crate::model::control::Control::Picture(pic) => Some(&pic.common),
+@@ -4566,6 +4716,7 @@ fn parse_paragraph_list_inner(
+                 }
+                 None
+             });
++            let had_pic_anchor = pic_anchor.is_some();
+             if let Some(anc) = pic_anchor {
+                 if anc.paper_top {
+                     // [Task #604 Stage D-2] paper-top anchor — acc_vpos reset (HWP5 정합).
+@@ -4578,6 +4729,76 @@ fn parse_paragraph_list_inner(
+                 wrap_zone_end_vpos = acc_section_vpos.saturating_add(anc.total_h);
+                 active_wrap_cs_sw = Some((anc.cs, anc.sw));
+             }
++            // [hwpai] 일반 HWP3: 줄 폭은 위 줄 단계(어울림 구역 교집합)가 이미 정했다. 여기서는
++            // 구역이 끝나는 세로 위치만 모든 어울림 개체(위치 0 그림·표 포함)로 다시 잡는다 —
++            // 개체 글자가 있는 줄 위치 + 위 여백 + 높이 + 아래 여백 + 캡션. 앞 문단에서 이어진
++            // 구역이 더 길면 그 끝을 유지한다. 줄 폭을 덮어쓰지 않게 채움용 폭은 비운다.
++            if !use_decrypted_layout_contract {
++                let positions = para.control_utf16_positions();
++                let mut end: Option<i32> = None;
++                for (ci, c) in para.controls.iter().enumerate() {
++                    use crate::model::control::Control;
++                    let (cm, cap) = match c {
++                        Control::Picture(pic) => (&pic.common, &pic.caption),
++                        Control::Table(t) => (&t.common, &t.caption),
++                        Control::Shape(sh) => match sh.as_ref() {
++                            crate::model::shape::ShapeObject::Picture(pic) => {
++                                (&pic.common, &pic.caption)
++                            }
++                            _ => continue,
++                        },
++                        _ => continue,
++                    };
++                    if cm.treat_as_char
++                        || !matches!(cm.text_wrap, crate::model::shape::TextWrap::Square)
++                    {
++                        continue;
++                    }
++                    let anchor_line = match hwpai_object_hchar_pos(c) {
++                        Some(h) => line_infos
++                            .iter()
++                            .rposition(|l| (l.start_pos as usize) <= h)
++                            .unwrap_or(0)
++                            .min(para.line_segs.len().saturating_sub(1)),
++                        None => {
++                            let pos = positions.get(ci).copied().unwrap_or(0);
++                            para.line_segs
++                                .iter()
++                                .rposition(|l| l.text_start <= pos)
++                                .unwrap_or(0)
++                        }
++                    };
++                    let before: i32 = para.line_segs[..anchor_line]
++                        .iter()
++                        .map(|l| l.line_height + l.line_spacing)
++                        .sum();
++                    let v_off = match cm.vert_rel_to {
++                        crate::model::shape::VertRelTo::Para => cm.vertical_offset as i32,
++                        _ => 0,
++                    };
++                    let total = cm.margin.top as i32
++                        + cm.height as i32
++                        + cm.margin.bottom as i32
++                        + hwp3_wrap_caption_extent(cap);
++                    let e = acc_section_vpos
++                        .saturating_add(para_flow_spacing.0)
++                        .saturating_add(before)
++                        .saturating_add(v_off)
++                        .saturating_add(total);
++                    end = Some(end.map_or(e, |x: i32| x.max(e)));
++                }
++                if let Some(e) = end {
++                    let carried = if prior_wrap_zone_end_vpos > acc_section_vpos {
++                        prior_wrap_zone_end_vpos
++                    } else {
++                        0
++                    };
++                    wrap_zone_end_vpos = e.max(carried);
++                    active_wrap_cs_sw = None;
++                } else if had_pic_anchor {
++                    active_wrap_cs_sw = None;
++                }
++            }
+ 
+             // LineSeg vpos 누적 + wrap zone cs/sw 정합 인코딩 + 끝 시 전환
+             // [Task #604 Stage D-2] paragraph 내 line wrap 시 vpos reset 정합:
+@@ -4728,6 +4949,7 @@ fn parse_hwp3_inner_once(
+     }
+     HWPAI_FIRST_COLUMN_DEF.with(|c| c.set(None));
+     HWPAI_FIRST_COLUMN_SEEN.with(|c| c.set(false));
++    HWPAI_OBJECT_HCHAR_POS.with(|m| m.borrow_mut().clear());
+ 
+     if &data[0..23] != b"HWP Document File V3.00" {
+         return Err(Hwp3Error::InvalidSignature);
+@@ -4940,8 +5162,13 @@ fn parse_hwp3_inner_once(
+     let body_gutter_hu = doc_info.binding_margin as i32 * 4;
+     let body_left_hu = doc_info.left_margin as i32 * 4 + body_gutter_hu;
+     let body_right_hu = doc_info.right_margin as i32 * 4;
+-    let paper_width_hu = doc_info.paper_width as i32 * 4;
+-    let paper_height_hu = doc_info.paper_length as i32 * 4;
++    // [hwpai] 가로 방향(용지 방향 ≠ 0)이면 줄 폭은 용지 길이 쪽이다(쪽 정의는 landscape 로 따로 나간다).
++    // 한글 2024 정답지 v20_04(가로, 여백 0): 본문 줄 horzsize = 84188(용지 길이), 우리는 59528(용지 폭).
++    let (paper_width_hu, paper_height_hu) = if doc_info.paper_direction != 0 {
++        (doc_info.paper_length as i32 * 4, doc_info.paper_width as i32 * 4)
++    } else {
++        (doc_info.paper_width as i32 * 4, doc_info.paper_length as i32 * 4)
++    };
+     let column_width_hu = (paper_width_hu - body_left_hu - body_right_hu).max(1);
+     let body_height_hu = paper_height_hu
+         .saturating_sub(doc_info.header_length as i32 * 4)
+-- 
+2.43.0
+

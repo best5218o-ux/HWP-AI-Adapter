@@ -1,0 +1,55 @@
+From 5c135e7a263aa925b501ff637bc7bcc06d5f7136 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 16:01:28 +0900
+Subject: [PATCH] =?UTF-8?q?[hwpai=20=EB=A1=9C=EC=BB=AC]=20C125:=20HWP=203.?=
+ =?UTF-8?q?0=20=ED=91=9C=20=EC=A0=95=EB=B3=B4=20offset=2082(=EB=B3=B4?=
+ =?UTF-8?q?=ED=98=B8)=C2=B7=EA=B7=B8=EB=A6=BC=20=EC=A0=95=EB=B3=B4=20offse?=
+ =?UTF-8?q?t=20342(=EB=B3=B4=ED=98=B8)=EB=A5=BC=20size=5Fprotect=20?=
+ =?UTF-8?q?=EB=A1=9C=20=EC=9D=BD=EC=9D=8C?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+한글 3.0 문서 형식: 표 정보 82 word 「표 크기가 변하는 것을 막을지 여부」, 그림 정보 342 byte 「보호」.
+한글 2024 는 이를 HWPX hp:sz@protect 로 옮긴다(원본 1 → protect=1, 정답지 truth40 원본 0 → 0).
+종전엔 읽지 않아 늘 0. 그리기 개체(그림 종류 3)는 그림 common 을 이어받아 함께 반영. truth40 32/39 그대로.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LTngWMttZT8jYWigepEnCJ
+---
+ src/parser/hwp3/mod.rs | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/src/parser/hwp3/mod.rs b/src/parser/hwp3/mod.rs
+index 10eafd7d8..d5a8b33e4 100644
+--- a/src/parser/hwp3/mod.rs
++++ b/src/parser/hwp3/mod.rs
+@@ -1643,6 +1643,13 @@ fn parse_hwp3_object_dispatch(
+             table.common.vert_align = crate::model::shape::VertAlign::Top;
+             table.common.vertical_offset = (vert_align as i32 * 4) as u32;
+         }
++        // [hwpai C125] 표 정보 offset 82(word) 「보호: 표 크기가 변하는 것을 막을지 여부」(한글 3.0 문서 형식 표 정보).
++        // 한글 2024 는 이 값을 HWPX hp:sz@protect 로 옮긴다 — 원본 1 → 한글 저장본 protect=1,
++        // 정답지 truth40 3.0: 원본 0 → protect=0. 종전엔 읽지 않아 늘 0 이었고, 한글이 보호 안 된 표를 자기 글꼴로 키워
++        // 원본보다 1~2쪽 많아졌다.
++        if info_buf.len() >= 84 {
++            table.common.size_protect = (&info_buf[82..84]).read_u16::<LittleEndian>().unwrap_or(0) != 0;
++        }
+         table.common.attr = build_common_obj_attr(&table.common);
+         // typeset.rs는 table.attr(=common.attr)로 is_tac/text_wrap을 판정한다.
+         // HWP5 파서도 table.attr = table.common.attr 로 동기화하므로 동일하게 설정한다.
+@@ -2322,6 +2329,11 @@ fn parse_hwp3_object_dispatch(
+             pic.common.vert_align = crate::model::shape::VertAlign::Top;
+             pic.common.vertical_offset = (vert_align as i32 * 4) as u32;
+         }
++        // [hwpai C125] 그림 정보 offset 342(byte) 「보호」. 그리기 개체(그림 종류 3)는 아래에서 이 common 을 그대로 받는다.
++        // 한글 2024 저장본: 원본 보호가 켜진 문서의 그림·그리기 개체가 모두 hp:sz@protect=1.
++        if info_buf.len() > 342 {
++            pic.common.size_protect = info_buf[342] != 0;
++        }
+         pic.common.attr = build_common_obj_attr(&pic.common);
+ 
+         // [#2984] 밝기/명암/그림효과 (offset 339~341) 미반영 → 흑백/그레이스케일/
+-- 
+2.43.0
+

@@ -1,0 +1,126 @@
+From fb0fe398c556f709d18311452a638ae4a3ee6c40 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 14:32:59 +0900
+Subject: [PATCH] =?UTF-8?q?[hwpai=20=EB=A1=9C=EC=BB=AC]=20C122:=20?=
+ =?UTF-8?q?=EB=AC=B6=EC=9D=8C=20=EC=9E=90=EC=8B=9D=20=EB=8F=84=ED=98=95?=
+ =?UTF-8?q?=EC=97=90=20sz=C2=B7pos=C2=B7outMargin=C2=B7caption=C2=B7shapeC?=
+ =?UTF-8?q?omment=20=EB=A5=BC=20=EC=93=B0=EC=A7=80=20=EC=95=8A=EC=9D=8C,?=
+ =?UTF-8?q?=20=EA=B7=B8=EB=A6=AC=EA=B8=B0=20=EA=B0=9C=EC=B2=B4=20shadow=20?=
+ =?UTF-8?q?=EB=A5=BC=20=EB=8A=98=20=EC=94=80?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+OWPML ContainerType 의 자식은 AbstractShapeComponentType 이고, 한컴 저장본은 자식에 개체 공통 꼬리를 쓰지 않는다
+(한컴 2020 #7091 저장본 자식 1,367개 모두 sz 없음). 종전에는 자식마다 sz·pos·outMargin 을
+써서 그룹의 것과 겹쳐 나왔다. shadow 는 한컴이 원본 값 그대로(모두 0 이면 type="NONE" color="#000000") 늘 쓴다
+(#7091 847/847, 한글 2024 정답지 34/34). sample11 변환본의 개체 구조·shadow 값이 한컴 2020 저장본과 같아졌다.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LTngWMttZT8jYWigepEnCJ
+---
+ src/serializer/hwpx/section.rs | 50 +++++++++++++++++++++++++++++++++-
+ src/serializer/hwpx/shape.rs   | 11 ++------
+ 2 files changed, 51 insertions(+), 10 deletions(-)
+
+diff --git a/src/serializer/hwpx/section.rs b/src/serializer/hwpx/section.rs
+index 479dddb55..dd6887e47 100644
+--- a/src/serializer/hwpx/section.rs
++++ b/src/serializer/hwpx/section.rs
+@@ -4330,6 +4330,51 @@ fn render_shape(shape: &ShapeObject, ctx: &mut SerializeContext) -> String {
+     render_shape_with_storage(shape, ctx, &crate::storage::Unbounded).expect("unbounded object XML")
+ }
+ 
++/// [hwpai C122] 묶음 자식 도형 XML 끝의 개체 공통 꼬리(sz → pos → outMargin → [caption] → [shapeComment])를 뗀다.
++/// 꼬리는 자식 자신의 닫는 태그 바로 앞에 있으므로, 뒤에서부터 sz·pos·outMargin 이 잇달아 나오고 그 뒤가 캡션·설명·닫는 태그뿐인
++/// 자리를 찾는다(캡션 안 문단의 개체 꼬리와 헷갈리지 않게). 그런 자리가 없으면 그대로 둔다.
++fn strip_group_child_tail(xml: &str) -> String {
++    fn skip_empty<'a>(s: &'a str, open: &str) -> Option<&'a str> {
++        if !s.starts_with(open) {
++            return None;
++        }
++        let e = s.find("/>")?;
++        Some(&s[e + 2..])
++    }
++    fn tail_ok(r: &str) -> bool {
++        let mut r = r;
++        if r.starts_with("<hp:caption") {
++            match r.rfind("</hp:caption>") {
++                Some(e) => r = &r[e + "</hp:caption>".len()..],
++                None => return false,
++            }
++        }
++        r.is_empty() || (r.starts_with("<hp:shapeComment") && r.ends_with("</hp:shapeComment>") && r.matches("<hp:shapeComment").count() == 1)
++    }
++    let Some(rest) = xml.strip_prefix("<hp:") else {
++        return xml.to_string();
++    };
++    let Some(name_end) = rest.find([' ', '>', '/']) else {
++        return xml.to_string();
++    };
++    let close = format!("</hp:{}>", &rest[..name_end]);
++    if !xml.ends_with(&close) {
++        return xml.to_string();
++    }
++    let body_end = xml.len() - close.len();
++    let mut search_end = body_end;
++    while let Some(sz) = xml[..search_end].rfind("<hp:sz ") {
++        let rem = skip_empty(&xml[sz..body_end], "<hp:sz ")
++            .and_then(|r| skip_empty(r, "<hp:pos "))
++            .and_then(|r| skip_empty(r, "<hp:outMargin "));
++        if rem.is_some_and(tail_ok) {
++            return format!("{}{}", &xml[..sz], close);
++        }
++        search_end = sz;
++    }
++    xml.to_string()
++}
++
+ fn render_shape_with_storage<S: crate::storage::Storage>(
+     shape: &ShapeObject,
+     ctx: &mut SerializeContext,
+@@ -4399,8 +4444,11 @@ where
+             }
+         };
+         for child in &g.children {
++            // [hwpai C122] 묶음 자식은 OWPML ContainerType 의 AbstractShapeComponentType 이다. 한컴 저장본(한컴 2020 #7091
++            // 1,367개)은 자식에 sz·pos·outMargin·caption·shapeComment 를 쓰지 않는다 — 그룹 자신의 것만 쓴다.
++            let child_xml = render_shape_with_storage(child, ctx, storage)?;
+             storage
+-                .push_str(&mut xml, &render_shape_with_storage(child, ctx, storage)?)
++                .push_str(&mut xml, &strip_group_child_tail(&child_xml))
+                 .map_err(xml_error)?;
+         }
+         // 캡션 (#1403) 은 자식 도형 뒤에 방출 — 한컴 실물(aift.hwpx) 순서
+diff --git a/src/serializer/hwpx/shape.rs b/src/serializer/hwpx/shape.rs
+index 374a20005..467e563d1 100644
+--- a/src/serializer/hwpx/shape.rs
++++ b/src/serializer/hwpx/shape.rs
+@@ -1493,7 +1493,8 @@ fn hatch_style_str(pattern_type: i32) -> &'static str {
+ }
+ 
+ /// `<hp:shadow>` — `parse_shape_shadow_attr` 의 역매핑.
+-/// 전 필드 0 이면 원본에 shadow 부재로 간주하여 미방출.
++/// [hwpai C122] 한컴은 그리기 개체마다 shadow 를 늘 쓴다 — 원본 값이 모두 0 이어도 type="NONE" color="#000000"
++/// (한컴 2020 #7091 저장본 847/847, 한글 2024 정답지 34/34). 종전의 「전 필드 0 이면 미방출」은 한컴 저장본과 달랐다.
+ /// alpha 는 정수 방출 (파서의 `>1.0` 경로와 정합 — 0/1 경계값만 비가역).
+ pub(crate) fn write_shadow<W: Write>(
+     w: &mut Writer<W>,
+@@ -1510,14 +1511,6 @@ pub(super) fn write_shadow_with_storage<W: Write, S: crate::storage::Storage>(
+ where
+     S::Error: std::fmt::Display,
+ {
+-    if d.shadow_type == 0
+-        && d.shadow_color == 0
+-        && d.shadow_offset_x == 0
+-        && d.shadow_offset_y == 0
+-        && d.shadow_alpha == 0
+-    {
+-        return Ok(());
+-    }
+     let ty = crate::model::shape::shadow::to_hwpx(d.shadow_type);
+     let color = color_to_hex_with_storage(d.shadow_color, storage)?;
+     let ox = xml_value(storage, d.shadow_offset_x)?;
+-- 
+2.43.0
+

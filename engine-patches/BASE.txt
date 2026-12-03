@@ -1,0 +1,4 @@
+7372edddaf7f39df9eeb258e51233a8b6c163d5f
+c9095c5f67632e6721e800ccc7fb43ea49d26682
+origin	https://github.com/edwardkim/rhwp (fetch)
+origin	https://github.com/edwardkim/rhwp (push)

@@ -1,0 +1,44 @@
+{
+  "name": "@rhwp/core",
+  "version": "0.9.0-local.c130",
+  "description": "rhwp 로컬 빌드 C116(C112 + HML 빈 행·열 압축, HWP3 가로 용지 줄 폭·줄 폭 하한 1440, 수식 스크립트 CRLF·하이픈, 어울림 구역(위치 0 개체·표·바깥 여백·여러 개체 교집합·캡션·개체 줄부터) — 한글 2024 정답지 39건 기준). C104 = C102 + HWP 3.0 파서 보완(표 칸 주소·날짜 코드 글자 수·글자 부호 보충표). C102 = C101 + HWP5 원본 표·칸 선언 크기 보존. 원본 npm 배포본(0.8.7)과 다름",
+  "type": "module",
+  "main": "rhwp.js",
+  "types": "rhwp.d.ts",
+  "files": [
+    "rhwp_bg.wasm",
+    "rhwp.js",
+    "rhwp.d.ts",
+    "rhwp_bg.wasm.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "hwp",
+    "hwpx",
+    "hml",
+    "hancom",
+    "hangul",
+    "한글",
+    "document",
+    "parser",
+    "renderer",
+    "wasm",
+    "webassembly",
+    "rust"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/edwardkim/rhwp.git"
+  },
+  "homepage": "https://edwardkim.github.io/rhwp/",
+  "bugs": {
+    "url": "https://github.com/edwardkim/rhwp/issues"
+  },
+  "funding": "https://github.com/sponsors/edwardkim",
+  "license": "MIT",
+  "author": "Edward Kim",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

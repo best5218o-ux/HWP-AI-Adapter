@@ -1,0 +1,365 @@
+From c3a7bac19d334699e2400e21c55ca5e0c5b52ee9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 13:51:29 +0900
+Subject: [PATCH] =?UTF-8?q?[hwpai=20=EB=A1=9C=EC=BB=AC]=20C121:=20HWP5=20?=
+ =?UTF-8?q?=EB=B3=B8=EB=AC=B8=20=EB=A0=88=EC=BD=94=EB=93=9C=20=EA=B9=8A?=
+ =?UTF-8?q?=EC=9D=B4=EA=B0=80=20=EA=B9=A8=EC=A7=84=20=EA=B5=AC=EC=97=AD(?=
+ =?UTF-8?q?=EC=A0=84=EB=B6=80=200=20=EC=9D=B4=EA=B1=B0=EB=82=98=20?=
+ =?UTF-8?q?=EC=95=9E=EB=B6=80=EB=B6=84=EB=A7=8C=200)=EC=9D=84=20=EB=A0=88?=
+ =?UTF-8?q?=EC=BD=94=EB=93=9C=20=EB=AC=B8=EB=B2=95=EC=9C=BC=EB=A1=9C=20?=
+ =?UTF-8?q?=EB=90=98=EC=82=B4=EB=A6=BC?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+문단 머리 바로 뒤 글·글자 모양·줄 배치·범위 태그가 머리보다 깊지 않으면 깨진 구역으로 보고
+문단·표·그리기 개체·수식·글 목록 문법으로 깊이를 다시 정한다. 정상 구역은 건드리지 않는다.
+공개 HWP5 2,982건 평평화 후 복원 2,971건 레코드 일치, 전부 평평 150건·일부 평평 55건 변환
+구역 XML 원본과 같음, 정상본 205건 출력 C120 과 같음.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LTngWMttZT8jYWigepEnCJ
+---
+ src/parser/body_text.rs   |   5 +-
+ src/parser/flat_levels.rs | 300 ++++++++++++++++++++++++++++++++++++++
+ src/parser/mod.rs         |   1 +
+ 3 files changed, 305 insertions(+), 1 deletion(-)
+ create mode 100644 src/parser/flat_levels.rs
+
+diff --git a/src/parser/body_text.rs b/src/parser/body_text.rs
+index 17489e1c4..2bb2854d9 100644
+--- a/src/parser/body_text.rs
++++ b/src/parser/body_text.rs
+@@ -92,7 +92,10 @@ pub(super) fn parse_section_with_previous(
+     data: &[u8],
+     previous: &mut [Section],
+ ) -> Result<Section, BodyTextError> {
+-    let records = Record::read_all(data).map_err(|e| BodyTextError::RecordError(e.to_string()))?;
++    let mut records =
++        Record::read_all(data).map_err(|e| BodyTextError::RecordError(e.to_string()))?;
++    // [hwpai C120] level 이 모두 0 인 구역은 레코드 문법으로 깊이를 되살린 뒤 읽는다(flat_levels.rs).
++    super::flat_levels::rebuild_flat_levels(&mut records);
+     drawing_text_structure::validate(&records)?;
+ 
+     // 본문 뒤 level 1 LIST_HEADER/MEMO_LIST는 독립된 저장 범위다.
+diff --git a/src/parser/flat_levels.rs b/src/parser/flat_levels.rs
+new file mode 100644
+index 000000000..d4cf1b2c3
+--- /dev/null
++++ b/src/parser/flat_levels.rs
+@@ -0,0 +1,300 @@
++//! [hwpai C120] 모든 레코드의 level 이 0 인(평평한) HWP5 본문 구역의 트리 깊이를 레코드 문법으로 되살린다.
++//!
++//! 어떤 문서 생성기는 본문 레코드 머리의 level 을 모두 0 으로 적는다. 한글 2024 는 그런 문서도
++//! 표·그리기 개체·글을 모두 연다(한글 저장본과 같게:
++//! rhwp 는 level 을 믿어 표 5 · 사각형 107 · 글 805자). 깊이는 다음 규칙으로 정해진다.
++//! - 문단 머리(L) 뒤의 글·글자 모양·줄 배치·범위 태그는 L+1, 이어지는 컨트롤 머리는 L+1.
++//!   컨트롤은 문단 글의 확장 컨트롤 문자가 적은 컨트롤 ID 순서대로 짝짓는다.
++//! - 표: 캡션 목록·컨트롤 데이터 → TABLE → 칸 수(행별 칸 수 합)만큼 LIST_HEADER+문단(모두 C+1).
++//! - 그리기 개체: 컨트롤 데이터·캡션 → 개체 요소(C+1) → (컨트롤 데이터·글상자 목록·개체별 레코드 하나, S+1).
++//!   묶음 개체는 요소 끝의 개체 수만큼 자식 개체 요소(S+1).
++//! - 수식: 캡션·EQEDIT. 머리말·꼬리말·각주·미주·숨은 설명·구역 정의만 글 목록을 가진다.
++//! - LIST_HEADER 의 첫 WORD 가 그 목록의 문단 수다. 본문 뒤의 메모 목록은 level 1.
++//!
++//! 근거: 공개 HWP5 2,982건의 본문을 level 0 으로 평평하게 만든 뒤 이 규칙으로 되살려 원래 level 과
++//! 견줌 — 2,971건(99.6%) 레코드마다 같음. 다른 11건은 개체별 레코드를 개체 요소와 같은 깊이에
++//! 적은 저장본처럼 원본 쪽 변형이다. 평평하게 만든 공개 150건은 rhwp 변환본 구역 XML 이 원본과 같다.
++//! 정상 구역(문단 머리 뒤 레코드가 한 단계 깊은 구역)은 건드리지 않는다.
++
++use super::record::Record;
++use super::tags;
++
++const EXT: [u16; 13] = [1, 2, 3, 11, 12, 14, 15, 16, 17, 18, 21, 22, 23];
++const INLINE8: [u16; 7] = [4, 5, 6, 7, 8, 19, 20];
++
++fn is_para_child(tag: u16) -> bool {
++    matches!(
++        tag,
++        tags::HWPTAG_PARA_TEXT
++            | tags::HWPTAG_PARA_CHAR_SHAPE
++            | tags::HWPTAG_PARA_LINE_SEG
++            | tags::HWPTAG_PARA_RANGE_TAG
++    )
++}
++
++fn is_shape_specific(tag: u16) -> bool {
++    matches!(
++        tag,
++        tags::HWPTAG_SHAPE_COMPONENT_LINE
++            | tags::HWPTAG_SHAPE_COMPONENT_RECTANGLE
++            | tags::HWPTAG_SHAPE_COMPONENT_ELLIPSE
++            | tags::HWPTAG_SHAPE_COMPONENT_ARC
++            | tags::HWPTAG_SHAPE_COMPONENT_POLYGON
++            | tags::HWPTAG_SHAPE_COMPONENT_CURVE
++            | tags::HWPTAG_SHAPE_COMPONENT_OLE
++            | tags::HWPTAG_SHAPE_COMPONENT_PICTURE
++            | tags::HWPTAG_SHAPE_COMPONENT_CONTAINER
++            | tags::HWPTAG_SHAPE_COMPONENT_TEXTART
++    )
++}
++
++/// 일반 컨트롤이 자식으로 갖지 않는 레코드(만나면 그 컨트롤이 끝난 것).
++fn ends_generic_ctrl(tag: u16) -> bool {
++    tag == tags::HWPTAG_PARA_HEADER
++        || tag == tags::HWPTAG_CTRL_HEADER
++        || tag == tags::HWPTAG_SHAPE_COMPONENT
++        || tag == tags::HWPTAG_TABLE
++        || tag == tags::HWPTAG_EQEDIT
++        || tag == tags::HWPTAG_MEMO_LIST
++        || is_shape_specific(tag)
++}
++
++fn u16_at(data: &[u8], offset: usize) -> Option<u16> {
++    data.get(offset..offset + 2)
++        .map(|b| u16::from_le_bytes([b[0], b[1]]))
++}
++
++fn ctrl_ids(text: &[u8]) -> Vec<[u8; 4]> {
++    let mut ids = Vec::new();
++    let mut i = 0;
++    while i + 1 < text.len() {
++        let c = u16::from_le_bytes([text[i], text[i + 1]]);
++        if EXT.contains(&c) {
++            if let Some(id) = text.get(i + 2..i + 6) {
++                ids.push([id[0], id[1], id[2], id[3]]);
++            }
++            i += 16;
++        } else if INLINE8.contains(&c) {
++            i += 16;
++        } else {
++            i += 2;
++        }
++    }
++    ids
++}
++
++fn container_children(data: &[u8]) -> usize {
++    for tail in [4usize, 0] {
++        for n in 1..4096usize {
++            let Some(k) = data.len().checked_sub(tail + 2 + 4 * n) else {
++                break;
++            };
++            if u16_at(data, k) == Some(n as u16)
++                && (0..n).all(|j| data.get(k + 2 + 4 * j + 3) == Some(&b'$'))
++            {
++                return n;
++            }
++        }
++    }
++    0
++}
++
++fn table_cells(data: &[u8]) -> usize {
++    let Some(rows) = u16_at(data, 4) else {
++        return 0;
++    };
++    (0..rows as usize)
++        .map(|r| u16_at(data, 18 + 2 * r).map_or(0, usize::from))
++        .sum()
++}
++
++struct Rebuild<'a> {
++    recs: &'a mut [Record],
++    pos: usize,
++    depth: usize,
++}
++
++impl Rebuild<'_> {
++    fn peek(&self) -> Option<u16> {
++        self.recs.get(self.pos).map(|r| r.tag_id)
++    }
++
++    fn take(&mut self, level: usize) -> usize {
++        let i = self.pos;
++        self.recs[i].level = level.min(0x3ff) as u16;
++        self.pos += 1;
++        i
++    }
++
++    fn para(&mut self, level: usize, last: bool) {
++        self.take(level);
++        let mut text: Option<usize> = None;
++        while self.peek().is_some_and(is_para_child) {
++            let i = self.take(level + 1);
++            if self.recs[i].tag_id == tags::HWPTAG_PARA_TEXT {
++                text = Some(i);
++            }
++        }
++        let ids = text.map(|i| ctrl_ids(&self.recs[i].data)).unwrap_or_default();
++        for id in ids {
++            let matches = self.peek() == Some(tags::HWPTAG_CTRL_HEADER)
++                && self.recs[self.pos].data.get(..4) == Some(&id[..]);
++            if !matches {
++                break;
++            }
++            self.ctrl(level + 1);
++        }
++        // 글에 ID 가 없는 컨트롤: 최상위 문단이거나 목록의 마지막 문단이 아니면 이 문단의 것이다.
++        while self.peek() == Some(tags::HWPTAG_CTRL_HEADER) && (level == 0 || !last) {
++            self.ctrl(level + 1);
++        }
++    }
++
++    fn plist(&mut self, level: usize) {
++        let i = self.take(level);
++        let n = u16_at(&self.recs[i].data, 0).unwrap_or(0) as usize;
++        if self.depth > 64 {
++            return;
++        }
++        self.depth += 1;
++        for k in 0..n {
++            if self.peek() != Some(tags::HWPTAG_PARA_HEADER) {
++                break;
++            }
++            self.para(level, k + 1 == n);
++        }
++        self.depth -= 1;
++    }
++
++    fn ctrl(&mut self, level: usize) {
++        let i = self.take(level);
++        let id: Vec<u8> = self.recs[i].data.get(..4).map(|b| b.iter().rev().copied().collect()).unwrap_or_default();
++        let child = level + 1;
++        match id.as_slice() {
++            b"tbl " => {
++                while matches!(self.peek(), Some(tags::HWPTAG_LIST_HEADER | tags::HWPTAG_CTRL_DATA)) {
++                    if self.peek() == Some(tags::HWPTAG_LIST_HEADER) {
++                        self.plist(child);
++                    } else {
++                        self.take(child);
++                    }
++                }
++                if self.peek() == Some(tags::HWPTAG_TABLE) {
++                    let t = self.take(child);
++                    let cells = table_cells(&self.recs[t].data);
++                    for _ in 0..cells {
++                        if self.peek() != Some(tags::HWPTAG_LIST_HEADER) {
++                            break;
++                        }
++                        self.plist(child);
++                    }
++                }
++                while self.peek().is_some_and(|t| !ends_generic_ctrl(t) && t != tags::HWPTAG_LIST_HEADER) {
++                    self.take(child);
++                }
++            }
++            b"eqed" => {
++                while self.peek() == Some(tags::HWPTAG_LIST_HEADER) {
++                    self.plist(child);
++                }
++                while matches!(self.peek(), Some(tags::HWPTAG_CTRL_DATA | tags::HWPTAG_EQEDIT)) {
++                    self.take(child);
++                }
++            }
++            b"gso " => {
++                while self.peek() == Some(tags::HWPTAG_CTRL_DATA) {
++                    self.take(child);
++                }
++                while self.peek() == Some(tags::HWPTAG_LIST_HEADER) {
++                    self.plist(child);
++                }
++                while self.peek() == Some(tags::HWPTAG_CTRL_DATA) {
++                    self.take(child);
++                }
++                if self.peek() == Some(tags::HWPTAG_SHAPE_COMPONENT) {
++                    self.shape(child);
++                }
++            }
++            _ => {
++                let owner = matches!(id.as_slice(), b"head" | b"foot" | b"fn  " | b"en  " | b"tcmt" | b"secd");
++                let mut listed = false;
++                while let Some(t) = self.peek() {
++                    if ends_generic_ctrl(t) {
++                        break;
++                    }
++                    if t == tags::HWPTAG_LIST_HEADER {
++                        if !owner || (listed && id.as_slice() != b"secd") {
++                            break;
++                        }
++                        self.plist(child);
++                        listed = true;
++                    } else {
++                        self.take(child);
++                    }
++                }
++            }
++        }
++    }
++
++    fn shape(&mut self, level: usize) {
++        let i = self.take(level);
++        let child = level + 1;
++        let is_container = self.recs[i].data.get(..4) == Some(&b"noc$"[..]);
++        if is_container {
++            let n = container_children(&self.recs[i].data);
++            while self.peek() == Some(tags::HWPTAG_CTRL_DATA) {
++                self.take(child);
++            }
++            if self.depth > 64 {
++                return;
++            }
++            self.depth += 1;
++            for _ in 0..n {
++                if self.peek() != Some(tags::HWPTAG_SHAPE_COMPONENT) {
++                    break;
++                }
++                self.shape(child);
++            }
++            self.depth -= 1;
++            return;
++        }
++        while self.peek() == Some(tags::HWPTAG_CTRL_DATA) {
++            self.take(child);
++        }
++        if self.peek() == Some(tags::HWPTAG_LIST_HEADER) {
++            self.plist(child);
++        }
++        if self.peek().is_some_and(is_shape_specific) {
++            self.take(child);
++        }
++        while self.peek() == Some(tags::HWPTAG_CTRL_DATA) {
++            self.take(child);
++        }
++    }
++}
++
++/// 문단 머리 바로 뒤의 문단 글·글자 모양·줄 배치·범위 태그가 머리보다 깊지 않은 곳이 있으면
++/// (정상 저장본에는 없는 꼴) 구역 전체의 깊이를 문법으로 되살린다. 되살렸으면 true.
++/// 예: 앞 4,096 레코드만 level 0 이고 뒤는 정상인 구역 — 「모두 0」 조건으로는 못 잡는다.
++pub(crate) fn rebuild_flat_levels(records: &mut [Record]) -> bool {
++    let broken = records.windows(2).any(|w| {
++        w[0].tag_id == tags::HWPTAG_PARA_HEADER && is_para_child(w[1].tag_id) && w[1].level <= w[0].level
++    });
++    if !broken {
++        return false;
++    }
++    let mut rb = Rebuild { recs: records, pos: 0, depth: 0 };
++    while let Some(tag) = rb.peek() {
++        match tag {
++            tags::HWPTAG_PARA_HEADER => rb.para(0, false),
++            tags::HWPTAG_MEMO_LIST => {
++                rb.take(1);
++            }
++            tags::HWPTAG_LIST_HEADER => rb.plist(1),
++            _ => {
++                rb.take(0);
++            }
++        }
++    }
++    true
++}
+diff --git a/src/parser/mod.rs b/src/parser/mod.rs
+index 598f1de46..20974a5ab 100644
+--- a/src/parser/mod.rs
++++ b/src/parser/mod.rs
+@@ -25,6 +25,7 @@ pub mod cfb_reader;
+ pub mod control;
+ pub mod crypto;
+ pub mod doc_info;
++pub(crate) mod flat_levels;
+ pub mod header;
+ pub mod hml;
+ pub mod hwp3;
+-- 
+2.43.0
+

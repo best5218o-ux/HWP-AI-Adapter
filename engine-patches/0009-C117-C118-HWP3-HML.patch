@@ -1,0 +1,276 @@
+From 8c1646c42d9ccc35386cd7825433fcf17a0ed2bd Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 11:07:02 +0900
+Subject: [PATCH] =?UTF-8?q?[hwpai=20=EB=A1=9C=EC=BB=AC]=20C117~C118:=20HWP?=
+ =?UTF-8?q?=203.0=20=EA=B8=B0=ED=83=80=20=ED=94=8C=EB=9E=98=EA=B7=B8=20bit?=
+ =?UTF-8?q?2(=EC=A1=B0=ED=8C=90=20=EB=82=98=EB=88=94)=3D=EA=B7=B8=20?=
+ =?UTF-8?q?=EB=AC=B8=EB=8B=A8=20=EC=AA=BD=20=EB=82=98=EB=88=94,=20HML=20?=
+ =?UTF-8?q?=ED=95=9C=20SECTION=20=EC=95=88=20SECDEF=20=EB=A7=88=EB=8B=A4?=
+ =?UTF-8?q?=20=EA=B5=AC=EC=97=AD=20=EB=82=98=EB=88=94,=20TABLE=20PageBreak?=
+ =?UTF-8?q?=C2=B7RepeatHeader,=20CELL=20HasMargin=C2=B7CELLMARGIN=20?=
+ =?UTF-8?q?=EC=97=86=EB=8A=94=20=EC=B9=B8=20=EA=B8=B0=EB=B3=B8=20510/141,?=
+ =?UTF-8?q?=20PARASHAPE=20=EC=A4=84=20=EB=82=98=EB=88=94=C2=B7=EA=B2=A9?=
+ =?UTF-8?q?=EC=9E=90=C2=B7=EB=A8=B8=EB=A6=AC=C2=B7=EC=AA=BD=20=EB=82=98?=
+ =?UTF-8?q?=EB=88=94=20=EC=86=8D=EC=84=B1,=20True/False=20=EB=8C=80?=
+ =?UTF-8?q?=EC=86=8C=EB=AC=B8=EC=9E=90?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LTngWMttZT8jYWigepEnCJ
+---
+ src/parser/hml/adapter.rs |   8 ++-
+ src/parser/hml/reader.rs  | 125 ++++++++++++++++++++++++++++++++++++--
+ src/parser/hwp3/mod.rs    |   9 ++-
+ 3 files changed, 132 insertions(+), 10 deletions(-)
+
+diff --git a/src/parser/hml/adapter.rs b/src/parser/hml/adapter.rs
+index 105dea5ac..039f06c41 100644
+--- a/src/parser/hml/adapter.rs
++++ b/src/parser/hml/adapter.rs
+@@ -738,7 +738,9 @@ fn into_table(mut source: HmlTable) -> Result<Control, HmlError> {
+             padding: source_cell.padding,
+             border_fill_id: source_cell.border_fill_id,
+             paragraphs,
+-            apply_inner_margin: true,
++            // [hwpai C118] 종전엔 모든 칸을 true 로 두어, HasMargin=false 칸(표 안 여백을 쓰는 칸)이
++            // 저장된 칸 여백으로 그려졌다.
++            apply_inner_margin: source_cell.has_margin,
+             // [#3189] 종전엔 Center 하드코딩이라 원본의 Top/Bottom 이 유실됐다.
+             // reader 가 PARALIST@VertAlign 을 읽어 넣은 값을 그대로 옮긴다
+             // (속성이 없으면 reader 가 Center 로 접으므로 기존 동작과 같다).
+@@ -793,8 +795,8 @@ fn into_table(mut source: HmlTable) -> Result<Control, HmlError> {
+         row_sizes,
+         border_fill_id: source.border_fill_id,
+         cells,
+-        page_break: TablePageBreak::CellBreak,
+-        repeat_header: true,
++        page_break: source.page_break,
++        repeat_header: source.repeat_header,
+         ..Default::default()
+     };
+     table.rebuild_grid();
+diff --git a/src/parser/hml/reader.rs b/src/parser/hml/reader.rs
+index d5eb36440..354061a65 100755
+--- a/src/parser/hml/reader.rs
++++ b/src/parser/hml/reader.rs
+@@ -8,7 +8,7 @@ use crate::model::shape::{
+ };
+ use crate::model::style::{
+     border_width_index, Alignment, BorderFill, BorderLineType, CharShape, Fill, FillType, Font,
+-    LineSpacingType, ParaShape, ShapeBorderLine, SolidFill, Style, TabDef,
++    HeadType, LineSpacingType, ParaShape, ShapeBorderLine, SolidFill, Style, TabDef,
+ };
+ use crate::model::table::VerticalAlign;
+ use crate::model::Padding;
+@@ -278,6 +278,9 @@ pub(crate) struct HmlTable {
+     pub border_fill_id: u16,
+     pub padding: Padding,
+     pub cells: Vec<HmlCell>,
++    /// [hwpai C118] `TABLE@PageBreak`(Cell·Table·None, 없으면 Cell)·`@RepeatHeader`(없으면 true).
++    pub page_break: crate::model::table::TablePageBreak,
++    pub repeat_header: bool,
+ }
+ 
+ #[derive(Debug, Default)]
+@@ -290,6 +293,8 @@ pub(crate) struct HmlCell {
+     pub height: u32,
+     pub padding: Padding,
+     pub border_fill_id: u16,
++    /// [hwpai C118] `CELL@HasMargin` — false 면 칸 여백 대신 표 안 여백을 쓴다.
++    pub has_margin: bool,
+     /// [#3189] `<PARALIST VertAlign="...">` 의 셀 세로 정렬.
+     /// `VerticalAlign::default()` 는 `Top` 이지만 HML 경로의 실효 기본값은 `Center`
+     /// 다(종전 adapter 가 모든 셀을 Center 로 하드코딩했다). 그래서 `start_cell` 이
+@@ -578,6 +583,7 @@ impl<'a> ReadState<'a> {
+             "PARABORDER" => self.capture_para_border(element),
+             "TABDEF" => self.capture_tab_def(element),
+             "STYLE" => self.capture_style(element),
++            "SECDEF" => self.start_section_def(),
+             "PAGEDEF" => self.capture_page_def(element),
+             "PAGEMARGIN" => self.capture_page_margin(element),
+             "P" => self.start_paragraph(element),
+@@ -854,6 +860,8 @@ impl<'a> ReadState<'a> {
+             line_spacing_type: LineSpacingType::Percent,
+             ..Default::default()
+         };
++        let mut shape = shape;
++        hwpai_para_shape_flags(element, &mut shape)?;
+         if !set_indexed(
+             &mut self.source.para_shapes,
+             id,
+@@ -932,6 +940,30 @@ impl<'a> ReadState<'a> {
+         Ok(())
+     }
+ 
++    /// [hwpai C118] 한 `SECTION` 안의 두 번째부터의 `SECDEF` 는 새 구역의 시작이다.
++    /// HWP 의 구역 정의는 구역 첫 문단에만 오므로, 한글은 HWPML 의 `SECDEF` 가 든 문단마다 구역을 나누고
++    /// 그 구역의 쪽 모양을 따로 둔다(원본 `SECTION` 1개 · `SECDEF` 여럿 → 한글 2024 저장본 구역 수 = `SECDEF` 수).
++    /// 본문 최상위 문단(칸·글상자·바탕쪽 밖) 안에서, 이미 쪽 모양이 정해진 구역이면 새 구역을 연다.
++    /// 지금 문단은 닫힐 때 마지막 구역(새 구역)에 들어간다.
++    fn start_section_def(&mut self) -> Result<(), HmlError> {
++        let top_level = self.paragraphs.len() == 1
++            && self.cells.is_empty()
++            && self.rectangles.is_empty()
++            && self.master_pages.is_empty();
++        if !top_level {
++            return Ok(());
++        }
++        let split = self
++            .source
++            .sections
++            .last()
++            .is_some_and(|section| section.page_def.is_some() && !section.paragraphs.is_empty());
++        if split {
++            self.source.sections.push(HmlSection::default());
++        }
++        Ok(())
++    }
++
+     fn capture_page_def(&mut self, element: &BytesStart<'_>) -> Result<(), HmlError> {
+         let page = self.current_page_def()?;
+         page.width = parse_attribute(element, b"Width")?.unwrap_or(page.width);
+@@ -1524,6 +1556,15 @@ impl<'a> ReadState<'a> {
+             col_count: parse_attribute(element, b"ColCount")?.unwrap_or(0),
+             cell_spacing: parse_attribute(element, b"CellSpacing")?.unwrap_or(0),
+             border_fill_id: parse_attribute(element, b"BorderFill")?.unwrap_or(0),
++            // [hwpai C118] 한글 2024 저장본 대조: Cell→CELL(나눔).
++            // 이름이 OWPML 과 같다 — Cell=나눔(RowBreak), Table=셀 단위로 나눔(CellBreak), None=나누지 않음.
++            page_break: match attribute(element, b"PageBreak")?.as_deref() {
++                Some("None") => crate::model::table::TablePageBreak::None,
++                Some("Table") => crate::model::table::TablePageBreak::CellBreak,
++                _ => crate::model::table::TablePageBreak::RowBreak,
++            },
++            repeat_header: attribute(element, b"RepeatHeader")?.is_none()
++                || parse_bool_attribute(element, b"RepeatHeader")?,
+             ..Default::default()
+         });
+         Ok(())
+@@ -1538,6 +1579,11 @@ impl<'a> ReadState<'a> {
+             width: parse_attribute(element, b"Width")?.unwrap_or(0),
+             height: parse_attribute(element, b"Height")?.unwrap_or(0),
+             border_fill_id: parse_attribute(element, b"BorderFill")?.unwrap_or(0),
++            // [hwpai C118] 한글 2024 저장본 대조(칸 9,195개): HasMargin 값이 그대로 hasMargin.
++            has_margin: parse_bool_attribute(element, b"HasMargin")?,
++            // `CELLMARGIN` 이 없는 칸은 한글 기본 칸 여백(왼·오 1.8mm=510, 위·아래 0.5mm=141)을 갖는다
++            // (CELLMARGIN 없는 칸 → 한글 저장본 cellMargin 510/510/141/141).
++            padding: Padding { left: 510, right: 510, top: 141, bottom: 141 },
+             // [#3189] PARALIST 가 아예 없는 셀도 종전 동작(Center)을 유지해야 한다.
+             vertical_align: VerticalAlign::Center,
+             ..Default::default()
+@@ -2551,10 +2597,79 @@ fn parse_border_width(element: &BytesStart<'_>) -> Result<u8, HmlError> {
+ }
+ 
+ fn parse_bool_attribute(element: &BytesStart<'_>, key: &[u8]) -> Result<bool, HmlError> {
+-    Ok(matches!(
+-        attribute(element, key)?.as_deref(),
+-        Some("true" | "1")
+-    ))
++    // [hwpai C118] HML 문서에 `False`/`True` 처럼 첫 글자가 대문자인 값이 섞여 있다(한글 2024 는 같은 뜻으로 읽음).
++    Ok(attribute(element, key)?
++        .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true")))
++}
++
++/// [hwpai C118] `PARASHAPE` 의 줄 나눔·쪽 나눔·격자·머리 속성을 HWP5 ParaShape 비트로 옮긴다
++/// (HWPX 파서 `parse_para_shape_child` 와 같은 비트 배치). 종전엔 이 속성들을 읽지 않아
++/// 한글 단위 줄 나눔·줄 격자·문단 머리가 모두 기본값으로 굳었다.
++/// 근거: 한글 2024 가 HWPX 로 저장한 정답과 문단 모양 Id 짝 대조 —
++/// SnapToGrid·Condense·HeadingType·Level·KeepWithNext·WidowOrphan·KeepLines·PageBreakBefore·
++/// FontLineHeight 는 값이 그대로, BreakNonLatinWord 는 true→KEEP_WORD(70/72)·false→BREAK_WORD(26/29).
++fn hwpai_para_shape_flags(element: &BytesStart<'_>, ps: &mut ParaShape) -> Result<(), HmlError> {
++    let flag = |key: &[u8]| parse_bool_attribute(element, key);
++    let set = |attr: &mut u32, bit: u32, on: bool| {
++        if on {
++            *attr |= 1 << bit;
++        } else {
++            *attr &= !(1 << bit);
++        }
++    };
++    if let Some(v) = attribute(element, b"BreakLatinWord")? {
++        ps.break_latin_word = Some(
++            match v.as_str() {
++                "BreakWord" => "BREAK_WORD",
++                "Hyphenation" => "HYPHENATION",
++                _ => "KEEP_WORD",
++            }
++            .to_string(),
++        );
++        let bits = match v.as_str() {
++            "Hyphenation" => 1,
++            "BreakWord" => 2,
++            _ => 0,
++        };
++        ps.attr1 = (ps.attr1 & !(0x03 << 5)) | (bits << 5);
++    }
++    if attribute(element, b"BreakNonLatinWord")?.is_some() {
++        set(&mut ps.attr1, 7, flag(b"BreakNonLatinWord")?);
++    }
++    // 속성이 없으면 OWPML 기본(snapToGrid=true)과 같게 둔다.
++    let snap = attribute(element, b"SnapToGrid")?.is_none() || flag(b"SnapToGrid")?;
++    set(&mut ps.attr1, 8, snap);
++    if let Some(c) = parse_attribute::<u32>(element, b"Condense")? {
++        ps.attr1 = (ps.attr1 & !(0x7f << 9)) | (c.min(75) << 9);
++    }
++    set(&mut ps.attr1, 16, flag(b"WidowOrphan")?);
++    set(&mut ps.attr1, 17, flag(b"KeepWithNext")?);
++    set(&mut ps.attr1, 18, flag(b"KeepLines")?);
++    set(&mut ps.attr1, 19, flag(b"PageBreakBefore")?);
++    let vertical = match attribute(element, b"VerAlign")?.as_deref() {
++        Some("Top") => 1,
++        Some("Center") => 2,
++        Some("Bottom") => 3,
++        _ => 0,
++    };
++    ps.attr1 = (ps.attr1 & !(0x03 << 20)) | (vertical << 20);
++    set(&mut ps.attr1, 22, flag(b"FontLineHeight")?);
++    ps.head_type = match attribute(element, b"HeadingType")?.as_deref() {
++        Some("Outline") => HeadType::Outline,
++        Some("Number") => HeadType::Number,
++        Some("Bullet") => HeadType::Bullet,
++        _ => HeadType::None,
++    };
++    if let Some(h) = parse_attribute::<u16>(element, b"Heading")? {
++        ps.numbering_id = h;
++    }
++    if let Some(w) = attribute(element, b"LineWrap")? {
++        ps.attr2 = (ps.attr2 & !crate::model::style::PARA_ATTR2_LINE_WRAP_MASK)
++            | crate::model::style::para_line_wrap_bits(&w.to_ascii_uppercase());
++    }
++    set(&mut ps.attr2, 4, flag(b"AutoSpaceEAsianEng")?);
++    set(&mut ps.attr2, 5, flag(b"AutoSpaceEAsianNum")?);
++    Ok(())
+ }
+ 
+ fn parse_padding(element: &BytesStart<'_>) -> Result<Padding, HmlError> {
+diff --git a/src/parser/hwp3/mod.rs b/src/parser/hwp3/mod.rs
+index 516af5276..73a3a9633 100644
+--- a/src/parser/hwp3/mod.rs
++++ b/src/parser/hwp3/mod.rs
+@@ -4609,8 +4609,13 @@ fn parse_paragraph_list_inner(
+         // 보이는 글자와 저장 글줄의 점유는 다른 상태다. 유효한 빈 줄도
+         // 실제 쪽 시작을 소유한다. 좌표만 리셋하고 소속을 버리면 빈 줄은
+         // 앞 쪽에서 숨겨지고 뒤 표가 그 줄 높이만큼 위로 이동한다.
++        // [hwpai] HWP 3.0 문단 정보 기타 플래그 bit 2 = 「조판 나눔」(한글문서파일형식 3.0 HWPML rev1.2 표 11).
++        // 한글 2024 는 이 문단 앞에서 쪽을 나눈다(pageBreak="1"). 3.0 문서 다수가
++        // 이 표시만으로 쪽을 나누는 문서(줄 정보가 모두 0 인 프로그램 생성 서식)였고, 무시하면 10~14쪽이 1~2쪽으로
++        // 겹쳐 보였다. 첫 문단에는 적용하지 않는다(나눌 앞 쪽이 없다).
++        let typeset_break = is_top_level_body && para_info.flags & 0x04 != 0 && !paragraphs.is_empty();
+         let mut force_vpos_reset = false;
+-        if prev_para_had_flags_break || pgy_page_break || first_line_page_break {
++        if prev_para_had_flags_break || typeset_break || pgy_page_break || first_line_page_break {
+             let is_empty_no_ctrl = para.text.is_empty() && para.controls.is_empty();
+             let owns_stored_empty_line =
+                 line_infos.first().is_some_and(|line| line.line_height > 0);
+@@ -4619,7 +4624,7 @@ fn parse_paragraph_list_inner(
+                 // pgy/break_flag 승격은 저장 당시 자연 쪽 경계일 뿐 사용자의 명시적
+                 // 쪽나눔이 아니다. 합성 표시를 남겨 저장 포맷 방출에서 제외한다
+                 // (명시 flags bit1 나눔만 실제 pageBreak 로 저장).
+-                para.page_break_synthesized = !prev_para_had_flags_break;
++                para.page_break_synthesized = !(prev_para_had_flags_break || typeset_break);
+             } else {
+                 force_vpos_reset = true;
+                 // 빈 줄도 새 물리 쪽에 속한다. cursor만0으로 만들면 빈 줄은
+-- 
+2.43.0
+

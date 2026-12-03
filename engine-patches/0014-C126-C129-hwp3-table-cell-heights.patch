@@ -1,0 +1,134 @@
+From abee05206cc0204be479646d1eedb6541287dd56 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 17:53:15 +0900
+Subject: [PATCH] =?UTF-8?q?hwpai=20C126=C2=B7C128=C2=B7C129:=202.x=C2=B73.?=
+ =?UTF-8?q?0=20=ED=91=9C=20=EB=86=92=EC=9D=B4=20max(=EA=B8=80=20=EB=86=92?=
+ =?UTF-8?q?=EC=9D=B4,=20=EC=B9=B8=20=EB=86=92=EC=9D=B4)(=EC=88=98=EC=8B=9D?=
+ =?UTF-8?q?=20=EC=83=81=EC=9E=90=20=EC=A0=9C=EC=99=B8),=20=EB=82=B4?=
+ =?UTF-8?q?=EB=B3=B4=EB=82=BC=20=EB=95=8C=20=EC=B9=B8=20=EB=86=92=EC=9D=B4?=
+ =?UTF-8?q?=20=EC=84=A0=EC=96=B8=EA=B0=92?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- C126: 셀 정보 12~13(텍스트 높이)·14~15(셀 높이) 중 큰 값으로 행 경계를 민다(사양). truth40 2.1 표 2건 통과
+- C128: 2.x·3.0 원본은 로드 때 표 기하를 찍어 두고 HWPX 내보낼 때 칸 높이만 선언값으로 되돌린다(v20_11 11000)
+- C129: 수식 상자(종류 2)는 현재 높이 그대로(정답지 수식 13개)
+
+truth40 서식 일치 32 -> 35/39, 옛 형식 회귀 115건 XML 같음
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LTngWMttZT8jYWigepEnCJ
+---
+ src/document_core/commands/document.rs | 22 +++++++++++++++++++++-
+ src/model/table.rs                     | 24 ++++++++++++++++++++++++
+ src/parser/hwp3/mod.rs                 |  9 ++++++++-
+ 3 files changed, 53 insertions(+), 2 deletions(-)
+
+diff --git a/src/document_core/commands/document.rs b/src/document_core/commands/document.rs
+index 23de064a8..0cc449eb0 100644
+--- a/src/document_core/commands/document.rs
++++ b/src/document_core/commands/document.rs
+@@ -265,7 +265,8 @@ impl DocumentCore {
+ 
+         // hwpai 로컬 보완(결선 4차 F1): 조판용 보정이 표 기하를 고치기 전에 HWP5 선언값을 찍어 둔다.
+         // HWPX 내보내기(`hwpx_document_for_export`)가 편집되지 않은 구역에서 이 값을 다시 쓴다.
+-        if matches!(source_format, crate::parser::FileFormat::Hwp) {
++        // C128: HWP 3.0·2.x 원본도 칸 높이 선언값을 찍어 둔다(내보낼 때 칸 높이만 되돌림).
++        if matches!(source_format, crate::parser::FileFormat::Hwp | crate::parser::FileFormat::Hwp3) {
+             for section in &mut document.sections {
+                 let capture = |node: &mut crate::model::identity::walk::Node<'_>| {
+                     if let crate::model::identity::walk::Node::Control(Control::Table(table)) = node {
+@@ -3220,6 +3221,9 @@ impl DocumentCore {
+         {
+             let mut doc = self.document.clone();
+             grown_table_heights::apply_grown_table_heights(&mut doc, &grown_tables);
++            if matches!(self.source_format, crate::parser::FileFormat::Hwp3) {
++                Self::apply_hwp3_source_cell_heights(&mut doc);
++            }
+             self.write_page_starts(&mut doc, &page_starts);
+             if let Some((_, value)) = doc
+                 .hwpx_aux_entries
+@@ -3266,6 +3270,22 @@ impl DocumentCore {
+         }
+     }
+ 
++    /// hwpai 로컬 보완(C128): HWP 3.0·2.x 원본 표의 칸 높이를 원본 선언값으로 되돌린다(`Table::apply_source_cell_heights`).
++    fn apply_hwp3_source_cell_heights(doc: &mut crate::model::document::Document) {
++        for section in &mut doc.sections {
++            let apply = |node: &mut crate::model::identity::walk::Node<'_>| {
++                if let crate::model::identity::walk::Node::Control(Control::Table(table)) = node {
++                    table.apply_source_cell_heights();
++                }
++                Ok(())
++            };
++            let _ = crate::model::identity::walk::walk(&mut section.paragraphs, apply);
++            for master in &mut section.section_def.master_pages {
++                let _ = crate::model::identity::walk::walk(&mut master.paragraphs, apply);
++            }
++        }
++    }
++
+     /// HWP3 계보 마커를 export 사본에 심는다(중복 방지).
+     fn push_hwp3_origin_marker(doc: &mut crate::model::document::Document) {
+         if !doc
+diff --git a/src/model/table.rs b/src/model/table.rs
+index 5844c9c35..bb545e025 100644
+--- a/src/model/table.rs
++++ b/src/model/table.rs
+@@ -128,6 +128,30 @@ impl Table {
+     /// hwpai 로컬 보완(결선 4차 F1): 칸 구성(위치·병합)이 사본과 같을 때만 선언 기하를 되돌린다.
+     /// 원본 값이 0 이거나 부호 있는 값으로 음수(손상·미기록)이면 그 값은 되돌리지 않는다 —
+     /// 한글도 그런 값은 고쳐 저장한다(보류 표본: 칸 높이 0→2448, 폭 3161653531→40780).
++    /// hwpai 로컬 보완(C128): HWP 3.0·2.x 원본 표는 칸 높이만 원본 선언값(칸 정보 14~15 「셀 높이」)으로 되돌린다.
++    /// 로드 조판이 내용에 맞춰 늘린 칸 높이(예: 글상자 칸 11000 → 15500)는 화면용이다. 한글 2024 는 2.x·3.0 을 열어
++    /// HWPX 로 저장할 때 cellSz 를 그 선언값으로 적는다(truth40 v20_11, 3,403칸). 표 높이는 파서 규칙(C119·C126)을 따른다.
++    pub(crate) fn apply_source_cell_heights(&mut self) {
++        let Some(src) = self.source_geometry.as_deref() else {
++            return;
++        };
++        if src.cells.len() != self.cells.len()
++            || src
++                .cells
++                .iter()
++                .zip(&self.cells)
++                .any(|(s, c)| (s.0, s.1, s.2, s.3) != (c.row, c.col, c.row_span, c.col_span))
++        {
++            return;
++        }
++        let heights: Vec<HwpUnit> = src.cells.iter().map(|s| s.5).collect();
++        for (h, c) in heights.into_iter().zip(self.cells.iter_mut()) {
++            if h > 0 && h <= i32::MAX as u32 {
++                c.height = h;
++            }
++        }
++    }
++
+     pub(crate) fn apply_source_geometry(&mut self) {
+         let Some(src) = self.source_geometry.as_deref() else {
+             return;
+diff --git a/src/parser/hwp3/mod.rs b/src/parser/hwp3/mod.rs
+index d5a8b33e4..5d647d1ac 100644
+--- a/src/parser/hwp3/mod.rs
++++ b/src/parser/hwp3/mod.rs
+@@ -1732,9 +1732,16 @@ fn parse_hwp3_object_dispatch(
+                     let c = &cell_buf[i * 27..i * 27 + 27];
+                     let y = (&c[6..8]).read_u16::<LittleEndian>().unwrap_or(0) as i32 * 4;
+                     let h = (&c[10..12]).read_u16::<LittleEndian>().unwrap_or(0) as i32 * 4;
++                    // [hwpai C126] 칸이 차지하는 세로 크기는 사양(셀 정보 14 「셀 높이: 실제 세로 크기는 텍스트 높이와
++                    // 셀 높이 중 큰 값」) 대로 max(텍스트 높이 12~13, 셀 높이 14~15). 10~11 현재 높이는 그 시절 조판 결과라
++                    // 2.x 문서에서 다르다. truth40 표 148/149(2.0 7/7·2.1 44/45·3.0 97/97), 현재 높이로는 2.1 32/45.
++                    let txt = (&c[12..14]).read_u16::<LittleEndian>().unwrap_or(0) as i32 * 4;
++                    let usr = (&c[14..16]).read_u16::<LittleEndian>().unwrap_or(0) as i32 * 4;
+                     let r0 = nearest(y);
+                     let r1 = nearest(y + h).max(r0 + 1);
+-                    spans.push((r0, r1, i64::from(h)));
++                    // 수식 상자(종류 2)는 크기가 수식 틀 자체다 — 한글 정답지도 현재 높이(10~11)를 쓴다(2.1·3.0 수식 13개).
++                    let span_h = if obj_type == 2 { h } else { txt.max(usr) };
++                    spans.push((r0, r1, i64::from(span_h)));
+                 }
+                 let mut bottom = vec![0i64; rows + 1];
+                 for r in 1..=rows {
+-- 
+2.43.0
+

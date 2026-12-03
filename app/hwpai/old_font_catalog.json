@@ -1,0 +1,393 @@
+{
+"_note": "한글 2024 가 옛 형식(1.x·2.0·2.1·3.0) 원본을 열어 저장한 HWPX 의 글꼴 선언(언어|글꼴 이름 → 종류, 안쪽 요소). 정답지 39건(2026-11-28)에서 모음. 바탕·굴림체·한컴바탕·함초롬바탕의 typeInfo 는 그 PC 에 설치된 글꼴 값이다.",
+"fonts": {
+"HANGUL|가는안상수체": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_NONRECTGT\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|고딕": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|굴림체": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"9\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"HANGUL|굵은안상수체": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_NONRECTGT\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|궁서흘림": [
+"TTF",
+"<hh:substFont face=\"한컴바탕\" type=\"TTF\" isEmbedded=\"0\" binaryItemIDRef=\"\"/>"
+],
+"HANGUL|날림": [
+"TTF",
+"<hh:substFont face=\"한컴바탕\" type=\"TTF\" isEmbedded=\"0\" binaryItemIDRef=\"\"/>"
+],
+"HANGUL|명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|바탕": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"0\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"HANGUL|샘물": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_NONRECTGT\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|신명 신신명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|인영": [
+"TTF",
+"<hh:substFont face=\"한컴바탕\" type=\"TTF\" isEmbedded=\"0\" binaryItemIDRef=\"\"/>"
+],
+"HANGUL|전서": [
+"TTF",
+"<hh:substFont face=\"한컴바탕\" type=\"TTF\" isEmbedded=\"0\" binaryItemIDRef=\"\"/>"
+],
+"HANGUL|중간안상수체": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_NONRECTGT\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|타이프": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|태 나무": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|필기": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_BRUSHSCRIPT\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|한양견고딕": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|한양견명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|한양궁서": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_BRUSHSCRIPT\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|한양그래픽": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_SSERIF\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|한양둥근고딕": [
+"TTF",
+"<hh:substFont face=\"한컴바탕\" type=\"TTF\" isEmbedded=\"0\" binaryItemIDRef=\"\"/>"
+],
+"HANGUL|한양신명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|한양중고딕": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|한양헤드라인": [
+"TTF",
+"<hh:substFont face=\"한컴바탕\" type=\"TTF\" isEmbedded=\"0\" binaryItemIDRef=\"\"/>"
+],
+"HANGUL|한컴바탕": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"0\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"HANGUL|휴먼가는샘체": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_NONRECTGT\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|휴먼고딕": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|휴먼굵은팸체": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_NONRECTGT\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|휴먼명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|휴먼옛체": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_BRUSHSCRIPT\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|휴먼중간샘체": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_NONRECTGT\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANGUL|휴먼중간팸체": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_NONRECTGT\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANJA|굴림체": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"9\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"HANJA|명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANJA|바탕": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"0\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"HANJA|신명 세명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANJA|신명 중명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANJA|신명 태고딕": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANJA|한양견고딕": [
+"TTF",
+"<hh:substFont face=\"함초롬바탕\" type=\"TTF\" isEmbedded=\"0\" binaryItemIDRef=\"\"/>"
+],
+"HANJA|한양신명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANJA|한양중고딕": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"HANJA|함초롬바탕": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"JAPANESE|고딕": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"JAPANESE|굴림체": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"9\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"JAPANESE|명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"JAPANESE|바탕": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"0\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"JAPANESE|신명 신명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"JAPANESE|신명 태고딕": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"JAPANESE|신명 태명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"JAPANESE|한양신명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"JAPANESE|한양중고딕": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"JAPANESE|한컴바탕": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"0\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"LATIN|HCI Acacia": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|HCI Hollyhock": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|HCI Hollyhock Narrow": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|HCI Poppy": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|HCI Tulip": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|가는안상수체영문": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_SSERIF\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|고딕": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|굴림체": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"9\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"LATIN|굵은안상수체영문": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_SSERIF\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|바탕": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"0\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"LATIN|산세리프": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|신명 신신명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|중간안상수체영문": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_SSERIF\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|타이프": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|태 나무": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_BRUSHSCRIPT\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|필기": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_BRUSHSCRIPT\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|필기체": [
+"TTF",
+"<hh:substFont face=\"한컴바탕\" type=\"TTF\" isEmbedded=\"0\" binaryItemIDRef=\"\"/>"
+],
+"LATIN|한양견고딕": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|한양견명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|한양궁서": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_BRUSHSCRIPT\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|한양그래픽": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_SSERIF\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|한양둥근고딕": [
+"TTF",
+"<hh:substFont face=\"한컴바탕\" type=\"TTF\" isEmbedded=\"0\" binaryItemIDRef=\"\"/>"
+],
+"LATIN|한양신명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|한양중고딕": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"LATIN|한양헤드라인": [
+"TTF",
+"<hh:substFont face=\"한컴바탕\" type=\"TTF\" isEmbedded=\"0\" binaryItemIDRef=\"\"/>"
+],
+"LATIN|한컴바탕": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"0\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"OTHER|굴림체": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"2\" strokeVariation=\"2\" armStyle=\"2\" letterform=\"2\" midline=\"2\" xHeight=\"4\"/>"
+],
+"OTHER|명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"OTHER|바탕": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"4\" contrast=\"2\" strokeVariation=\"2\" armStyle=\"2\" letterform=\"2\" midline=\"2\" xHeight=\"4\"/>"
+],
+"OTHER|한양신명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"OTHER|한컴바탕": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"0\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"SYMBOL|#그래픽": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"SYMBOL|#태고딕": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"SYMBOL|#태명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"SYMBOL|굴림체": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"9\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"SYMBOL|명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"SYMBOL|바탕": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"0\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"SYMBOL|한양신명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"SYMBOL|한양중고딕": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"SYMBOL|한컴바탕": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"0\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"USER|굴림체": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"9\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"USER|명조": [
+"HFT",
+"<hh:typeInfo familyType=\"FCAT_MYUNGJO\" weight=\"0\" proportion=\"0\" contrast=\"0\" strokeVariation=\"0\" armStyle=\"0\" letterform=\"0\" midline=\"0\" xHeight=\"0\"/>"
+],
+"USER|바탕": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"0\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+],
+"USER|한컴바탕": [
+"TTF",
+"<hh:typeInfo familyType=\"FCAT_GOTHIC\" weight=\"6\" proportion=\"0\" contrast=\"0\" strokeVariation=\"1\" armStyle=\"1\" letterform=\"1\" midline=\"1\" xHeight=\"1\"/>"
+]
+}
+}

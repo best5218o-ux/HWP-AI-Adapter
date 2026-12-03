@@ -1,0 +1,143 @@
+diff --git a/src/parser/hwp3/johab.rs b/src/parser/hwp3/johab.rs
+index b0a15d6e1..de35d83cb 100644
+--- a/src/parser/hwp3/johab.rs
++++ b/src/parser/hwp3/johab.rs
+@@ -220,6 +220,23 @@ fn decode_hwp3_extra(ch: u16) -> Option<char> {
+         // 07270 위치 정렬(303코드 ↔ 303삭제 1:1)에서 각각 ‘·’ 자리에 놓였다.
+         0x0083 => 0x2018,  // ‘
+         0x0084 => 0x2019,  // ’
++        // [hwpai C103] 한글 2024 저장본(SO-SUEOP.hwpx)과 글자 단위로 맞대어 확인한 값 —
++        // 종전에는 매핑이 없어 본문에서 사라졌다.
++        0x3062 => 0x201C,  // “
++        0x3063 => 0x201D,  // ”
++        0x3066 => 0x2027,  // ‧
++        0x21B3 => 0x21B3,  // ↳
++        0x2223 => 0x2223,  // ∣
++        0x30BB => 0xF0854, // 한컴 PUA (겹낫표 여는 쪽 자리)
++        0x30BD => 0xF0855, // 한컴 PUA (겹낫표 닫는 쪽 자리)
++        // LibreOffice hwpfilter 의 HWP3 추가 표에 실린 값(유니코드 값을 그대로 담는 자리)
++        0x2191 => 0x2191,  // ↑
++        0x2014 => 0x2014,  // —
++        0x223C => 0x223C,  // ∼
++        0x2051 => 0x00B1,  // ±
++        0x2053 => 0x00D7,  // ×
++        0x048A => 0x02DA,  // ˚
++        0x3151 => 0x2027,  // ‧
+         0x301E => 0xF0811, // 한컴 PUA - 관계도 가지 선문자
+         0x301C => 0xF080F, // 한컴 PUA - 굵은 가로선 (94.5% 발생)
+         0x3024 => 0xF0817, // 한컴 PUA - 관계도 하단 가지 선문자
+diff --git a/src/parser/hwp3/mod.rs b/src/parser/hwp3/mod.rs
+index 39f4179e1..0c3a2924b 100644
+--- a/src/parser/hwp3/mod.rs
++++ b/src/parser/hwp3/mod.rs
+@@ -1622,6 +1622,96 @@ fn parse_hwp3_object_dispatch(
+             cells.push(cell);
+         }
+         table.cells = cells;
++        // [hwpai C103] 칸 주소를 「칸이 시작하는 좌표」 기준으로 다시 매긴다.
++        // 종전 규칙(시작·끝 좌표를 40 HWPUNIT 이내면 한 선으로 묶음)은 0.1mm 쯤 어긋난 두 세로선을
++        // 한 열로 합쳐, 한글 2024 가 22열로 올리는 표를 21열로 만들었다(3.0 문서 공통,
++        // hwp3-sample16 표 78 은 15행→16행). 한글 2024 저장본 표 137개와
++        // 대조해 맞춘 규칙: ① 줄·칸 경계 = 칸 시작 좌표(묶지 않는다) ② 병합 수 = 같은 줄에서 바로
++        // 오른쪽(아래)에 붙은 칸의 시작 자리까지, 붙은 칸이 없으면 자기 끝 좌표까지
++        // ③ 글이 없는 실금 칸(너비·높이 50 hunit 이하)은 칸으로 올리지 않는다.
++        let (xs, ys) = {
++            let n = table.cells.len();
++            let mut geo: Vec<(i32, i32, i32, i32)> = Vec::with_capacity(n);
++            for i in 0..n {
++                let ci = &cell_buf[i * 27..i * 27 + 27];
++                let rd = |o: usize| u16::from_le_bytes([ci[o], ci[o + 1]]) as i32;
++                geo.push((rd(4), rd(6), rd(8), rd(10)));
++            }
++            let has_content = |c: &crate::model::table::Cell| {
++                c.paragraphs
++                    .iter()
++                    .any(|p| !p.controls.is_empty() || p.text.chars().any(|ch| !ch.is_whitespace()))
++            };
++            let mut keep: Vec<bool> = (0..n)
++                .map(|i| !((geo[i].2 <= 50 || geo[i].3 <= 50) && !has_content(&table.cells[i])))
++                .collect();
++            if !keep.iter().any(|&k| k) {
++                keep = vec![true; n];
++            }
++            // axis(false) = 가로(열), axis(true) = 세로(행)
++            let axis = |vertical: bool| -> (Vec<i32>, Vec<(usize, usize)>) {
++                let s_of = |g: &(i32, i32, i32, i32)| if vertical { g.1 } else { g.0 };
++                let l_of = |g: &(i32, i32, i32, i32)| if vertical { g.3 } else { g.2 };
++                let os_of = |g: &(i32, i32, i32, i32)| if vertical { g.0 } else { g.1 };
++                let ol_of = |g: &(i32, i32, i32, i32)| if vertical { g.2 } else { g.3 };
++                let mut lines: Vec<i32> = geo.iter().map(s_of).collect();
++                lines.sort_unstable();
++                lines.dedup();
++                let simple = n > 1500;
++                let mut out = Vec::with_capacity(n);
++                for g in &geo {
++                    let s = s_of(g);
++                    let e = s + l_of(g);
++                    let idx = lines.binary_search(&s).unwrap_or(0);
++                    let mut next: Option<i32> = None;
++                    if !simple {
++                        let lo = os_of(g);
++                        let hi = lo + ol_of(g);
++                        let mid2 = 2 * s + l_of(g); // (시작 + 길이/2) × 2
++                        for (k, h) in geo.iter().enumerate() {
++                            if !keep[k] {
++                                continue;
++                            }
++                            let hs = s_of(h);
++                            if 2 * hs > mid2 && os_of(h) < hi && os_of(h) + ol_of(h) > lo && next.map_or(true, |v| hs < v) {
++                                next = Some(hs);
++                            }
++                        }
++                    }
++                    let span = match next {
++                        Some(v) => lines.binary_search(&v).unwrap_or(idx + 1).saturating_sub(idx),
++                        None => lines[idx..].iter().filter(|&&v| v < e).count(),
++                    };
++                    out.push((idx, span.max(1)));
++                }
++                (lines, out)
++            };
++            let (xl, xa) = axis(false);
++            let (yl, ya) = axis(true);
++            for (i, cell) in table.cells.iter_mut().enumerate() {
++                cell.col = xa[i].0 as u16;
++                cell.col_span = xa[i].1 as u16;
++                cell.row = ya[i].0 as u16;
++                cell.row_span = ya[i].1 as u16;
++            }
++            let mut k = 0usize;
++            table.cells.retain(|_| {
++                k += 1;
++                keep[k - 1]
++            });
++            table.col_count = xl.len().max(1) as u16;
++            table.row_count = yl.len().max(1) as u16;
++            // 빈 칸을 메울 때 쓰는 경계 좌표(HWPUNIT). 마지막 경계 = 가장 먼 칸 끝
++            let edge = |lines: &Vec<i32>, far: i32| -> Vec<i32> {
++                let mut v: Vec<i32> = lines.iter().map(|&a| a * 4).collect();
++                v.push(far * 4);
++                v
++            };
++            (
++                edge(&xl, geo.iter().map(|g| g.0 + g.2).max().unwrap_or(0)),
++                edge(&yl, geo.iter().map(|g| g.1 + g.3).max().unwrap_or(0)),
++            )
++        };
+         // [열두 번째 계약] HWP3 표는 셀이 서로 겹칠 수 있다(원본이 중복 셀·과다 span 을
+         // 담음). 한글의 HWP3 임포터는 겹침을 해소(중복 제거·span 클립)해 클린 격자로
+         // 저장하지만, 우리가 raw 겹침 셀을 그대로 방출하면 한글 HWP5 파서가 격자
+@@ -3350,9 +3440,10 @@ fn parse_paragraph_list_inner(
+                 // ch 0x0080..0x7FFF 범위: decode_johab가 매핑 못 하면 '?'를 반환한다.
+                 // ASCII '?'(=0x003F)와 달리, 이 범위의 미지원 코드는 한글/한자/필드
+                 // 코드일 가능성이 높으므로 '?' 그대로 출력하지 않고 건너뛴다.
+-                if s == '?' && ch >= 0x0080 {
+-                    continue;
+-                }
++                // [hwpai C103] 버리지 않고 빈 네모(□)로 남긴다. 조용히 버리면 원본에 있던 글자가
++                // 변환본에서 흔적 없이 사라진다(공개 표본에서 ↑ ↳ ∣ 둥근 따옴표가 그렇게 빠졌다).
++                // 한글도 알 수 없는 사적 코드를 사용자 정의 문자로 남겨 자리를 지킨다.
++                let s = if s == '?' && ch >= 0x0080 { '\u{25A1}' } else { s };
+                 char_offsets.push(utf16_len);
+                 utf16_len += s.len_utf16() as u32;
+                 text_string.push(s);

@@ -1,0 +1,189 @@
+From 6e747efb6f868d0501779e6a46e8803a8f1d15dc Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 11:54:02 +0900
+Subject: [PATCH] =?UTF-8?q?[hwpai=20=EB=A1=9C=EC=BB=AC]=20C119:=20HML=20Us?=
+ =?UTF-8?q?eFontSpace=C2=B7UseKerning=C2=B7=EA=B7=B8=EB=A6=BC=EC=9E=90=20?=
+ =?UTF-8?q?=EA=B8=B0=EB=B3=B8=EA=B0=92,=20ParaShape=20=EC=97=86=EB=8A=94?=
+ =?UTF-8?q?=20=EB=AC=B8=EB=8B=A8=EC=9D=80=20=ED=95=9C=EA=B8=80=20=EA=B8=B0?=
+ =?UTF-8?q?=EB=B3=B8=20=EB=AC=B8=EB=8B=A8=20=EB=AA=A8=EC=96=91,=20HWP3=20?=
+ =?UTF-8?q?=ED=91=9C=20=EB=86=92=EC=9D=B4=3D=EC=B9=B8=20=ED=98=84=EC=9E=AC?=
+ =?UTF-8?q?=20=EB=86=92=EC=9D=B4=EC=9D=98=20=ED=96=89=20=EA=B2=BD=EB=A1=9C?=
+ =?UTF-8?q?=20=EC=B5=9C=EB=8C=93=EA=B0=92,=20=ED=8E=B8=EC=A7=91=20?=
+ =?UTF-8?q?=EC=95=88=20=ED=95=9C=20HWP3=20=ED=91=9C=EB=8A=94=20=EC=A0=80?=
+ =?UTF-8?q?=EC=9E=A5=20=EB=95=8C=20=ED=82=A4=EC=9A=B0=EC=A7=80=20=EC=95=8A?=
+ =?UTF-8?q?=EC=9D=8C?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01LTngWMttZT8jYWigepEnCJ
+---
+ .../commands/document/grown_table_heights.rs  |  9 ++++
+ src/parser/hml/reader.rs                      | 40 ++++++++++++++-
+ src/parser/hwp3/mod.rs                        | 49 +++++++++++++++++++
+ 3 files changed, 97 insertions(+), 1 deletion(-)
+
+diff --git a/src/document_core/commands/document/grown_table_heights.rs b/src/document_core/commands/document/grown_table_heights.rs
+index 06d3b720b..cadc3a50e 100644
+--- a/src/document_core/commands/document/grown_table_heights.rs
++++ b/src/document_core/commands/document/grown_table_heights.rs
+@@ -58,6 +58,15 @@ impl DocumentCore {
+     ) -> Result<Vec<Option<u32>>, S::Error> {
+         let mut out = storage.vec(0)?;
+         let profile = self.effective_layout_profile();
++        // [hwpai C119] HWP 3.0 원본은 칸마다 그 시절 조판이 늘려 둔 현재 상자(칸 정보 4~11)를 저장해 두고,
++        // 한글 2024 는 표 높이를 그 상자들의 외곽으로 적는다.
++        // 줄 정보가 없는 3.0 문단을 rhwp 글꼴로 다시 재어 표를 키우면 한글보다 커져 쪽이 넘친다
++        // (같은 3건: 한글 4·5·6쪽 → 우리 5·6·8쪽). 편집하지 않은 3.0 원본은 키우지 않는다.
++        if self.document.provenance.format == crate::model::provenance::SourceFormat::Hwp3
++            && !profile.session_edited()
++        {
++            return Ok(out);
++        }
+         let measurer = HeightMeasurer::new(self.dpi)
+             .with_hwp3_variant(profile.hwp3_layout())
+             .with_stored_geometry_policy(profile.stored_geometry_policy())
+diff --git a/src/parser/hml/reader.rs b/src/parser/hml/reader.rs
+index 354061a65..914b57234 100755
+--- a/src/parser/hml/reader.rs
++++ b/src/parser/hml/reader.rs
+@@ -342,6 +342,8 @@ struct ReadState<'a> {
+     current_char_shape: Option<usize>,
+     /// 자식 요소(PARAMARGIN/PARABORDER)를 귀속할 PARASHAPE 의 `Id` 위치.
+     current_para_shape: Option<usize>,
++    /// [hwpai C119] `ParaShape` 속성이 없는 문단이 쓸 한글 기본 문단 모양의 번호(처음 필요할 때 끝에 하나 덧붙임).
++    default_para_shape: Option<u16>,
+     head_modeled_children: usize,
+     body_modeled_children: usize,
+     saw_head: bool,
+@@ -378,6 +380,7 @@ impl<'a> ReadState<'a> {
+             current_border_fill: None,
+             current_char_shape: None,
+             current_para_shape: None,
++            default_para_shape: None,
+             head_modeled_children: 0,
+             body_modeled_children: 0,
+             saw_head: false,
+@@ -804,6 +807,14 @@ impl<'a> ReadState<'a> {
+             // 속성 부재 = 음영 없음. 한/글 산출 HML 은 4294967295 를 명시한다 (#4155)
+             shade_color: parse_u32_attribute(element, b"ShadeColor")?
+                 .unwrap_or(crate::model::color::NONE),
++            // [hwpai C119] 한글 2024 저장본 대조: UseFontSpace·UseKerning 이
++            // 그대로 useFontSpace·useKerning. 종전엔 읽지 않아 모두 0 — 「글꼴에 어울리는 빈칸」이 꺼져 줄 나눔이 달라졌다.
++            use_font_space: parse_bool_attribute(element, b"UseFontSpace")?,
++            kerning: parse_bool_attribute(element, b"UseKerning")?,
++            // SHADOW 가 없을 때 한글이 적는 그림자 기본값(종류 없음 · 회색 C0C0C0 · 10%/10%).
++            shadow_color: 0x00C0_C0C0,
++            shadow_offset_x: 10,
++            shadow_offset_y: 10,
+             ..Default::default()
+         };
+         if !set_indexed(
+@@ -993,6 +1004,29 @@ impl<'a> ReadState<'a> {
+         Ok(section.page_def.get_or_insert_with(PageDef::a4_default))
+     }
+ 
++    /// [hwpai C119] `P` 에 `ParaShape` 가 없으면 한글은 0번이 아니라 자기 기본 문단 모양
++    /// (양쪽 정렬·줄 간격 160%·줄 격자·한글 어절 단위)을 쓴다. 근거: 한글 2024 저장본 — 구역 첫 문단
++    /// 11·13개가 `ParaShape` 없이 적혔고(0번은 가운데·줄 사이 0), 한글 2024 저장본은 그 문단들에
++    /// 새 문단 모양(JUSTIFY · PERCENT 160 · snapToGrid 1 · KEEP_WORD)을 만들어 붙였다.
++    fn default_para_shape_id(&mut self) -> u16 {
++        if let Some(id) = self.default_para_shape {
++            return id;
++        }
++        let mut shape = ParaShape {
++            alignment: Alignment::Justify,
++            line_spacing: 160,
++            line_spacing_type: LineSpacingType::Percent,
++            break_latin_word: Some("KEEP_WORD".to_string()),
++            ..Default::default()
++        };
++        shape.attr1 |= (1 << 7) | (1 << 8);
++        let id = self.source.para_shapes.len();
++        self.source.para_shapes.push(shape);
++        let id = u16::try_from(id).unwrap_or(0);
++        self.default_para_shape = Some(id);
++        id
++    }
++
+     fn start_paragraph(&mut self, element: &BytesStart<'_>) -> Result<(), HmlError> {
+         let page_break = parse_bool_attribute(element, b"PageBreak")?;
+         let column_break = parse_bool_attribute(element, b"ColumnBreak")?;
+@@ -1003,8 +1037,12 @@ impl<'a> ReadState<'a> {
+         } else {
+             (ColumnBreakType::None, 0)
+         };
++        let para_shape_id = match parse_attribute(element, b"ParaShape")? {
++            Some(id) => id,
++            None => self.default_para_shape_id(),
++        };
+         self.paragraphs.push(HmlParagraph {
+-            para_shape_id: parse_attribute(element, b"ParaShape")?.unwrap_or(0),
++            para_shape_id,
+             style_id: parse_attribute(element, b"Style")?.unwrap_or(0),
+             column_type,
+             raw_break_type,
+diff --git a/src/parser/hwp3/mod.rs b/src/parser/hwp3/mod.rs
+index 73a3a9633..10eafd7d8 100644
+--- a/src/parser/hwp3/mod.rs
++++ b/src/parser/hwp3/mod.rs
+@@ -1696,6 +1696,55 @@ fn parse_hwp3_object_dispatch(
+             ys_raw.push(y + h);
+         }
+ 
++        // [hwpai C119] 한글 2024 는 3.0 표의 높이를 칸의 현재 높이(칸 정보 10~11, 그 시절 조판이 내용에 맞춰
++        // 늘린 값)로 행 경계를 위에서부터 밀어 내린 길이로 적는다(여러 행에 걸친 칸 포함, 행마다 가장 긴 경로).
++        // 표 정보 44~45 의 저장 높이와 4~20 HU 다른 표가 있고, 그 차이로 쪽이 넘치기도 한다.
++        // 근거: truth40 3.0 표 97/97(저장 높이 92/97).
++        {
++            let mut grid: Vec<i32> = ys_raw.clone();
++            grid.sort_unstable();
++            let mut edges: Vec<i32> = Vec::new();
++            for v in grid {
++                if edges.last().is_none_or(|&last| (v - last).abs() >= 40) {
++                    edges.push(v);
++                }
++            }
++            let nearest = |v: i32| -> usize {
++                let mut best = 0usize;
++                for (i, &e) in edges.iter().enumerate() {
++                    if (e - v).abs() < (edges[best] - v).abs() {
++                        best = i;
++                    }
++                }
++                best
++            };
++            let rows = edges.len().saturating_sub(1);
++            if rows > 0 {
++                let mut spans: Vec<(usize, usize, i64)> = Vec::with_capacity(cell_count as usize);
++                for i in 0..cell_count as usize {
++                    let c = &cell_buf[i * 27..i * 27 + 27];
++                    let y = (&c[6..8]).read_u16::<LittleEndian>().unwrap_or(0) as i32 * 4;
++                    let h = (&c[10..12]).read_u16::<LittleEndian>().unwrap_or(0) as i32 * 4;
++                    let r0 = nearest(y);
++                    let r1 = nearest(y + h).max(r0 + 1);
++                    spans.push((r0, r1, i64::from(h)));
++                }
++                let mut bottom = vec![0i64; rows + 1];
++                for r in 1..=rows {
++                    bottom[r] = bottom[r - 1];
++                    for &(r0, r1, h) in &spans {
++                        if r1 == r {
++                            bottom[r] = bottom[r].max(bottom[r0] + h);
++                        }
++                    }
++                }
++                if let Ok(height) = u32::try_from(bottom[rows]) {
++                    if height > 0 {
++                        table.common.height = height;
++                    }
++                }
++            }
++        }
+         xs_raw.sort_unstable();
+         ys_raw.sort_unstable();
+ 
+-- 
+2.43.0
+
