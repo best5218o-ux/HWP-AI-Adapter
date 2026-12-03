@@ -8,6 +8,11 @@
 - 설치 없이 브라우저에서 바로 써 보는 웹판: https://best5218o-ux.github.io/hwpai-web/ (파일은 브라우저 안에서만 처리)
 - 2026 공공 AI 대전환 챌린지(행정안전부·NIA) 세션1(AI 정부 실험실 챔피언십) 장려상
 
+![시연](docs/img/demo.gif)
+
+▶ 60초 시연 영상: https://youtu.be/kltDEGRZXh4 · 30초 쇼츠: https://youtube.com/shorts/Hh4zzo-w31U
+▶ 내려받기: [Releases](https://github.com/best5218o-ux/HWP-AI-Adapter/releases) 의 `hwpai-portable-win64.zip`
+
 ## 왜 만들었나
 
 공공기관과 개인이 쌓아 온 한글 문서에는 2000년 이전 판(한글 1.x~97)으로 만든 파일이 섞여 있다. 이런 파일은 지금 한글에서도 열리지 않거나, 공개된 HWPX 변환기가 「지원하지 않는 버전」으로 거부한다. 또 변환기가 HWPX를 만들어도 글·표·그림이 빠지지 않았는지 사람이 한 건씩 확인하기 어렵다. 이 도구는 **옛 형식까지 변환하고, 변환보다 증명을 앞에 둔다** — 원본을 변환 엔진과 다른 코드로 직접 읽어 변환본과 대조한다.
