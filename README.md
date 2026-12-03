@@ -45,6 +45,8 @@
 
 Linux: `PYTHONPATH=app python3 -m hwpai convert 폴더` (엔진은 `app/vendor/rhwp-core` 의 WebAssembly 를 Node.js 로 실행).
 
+Docker(MCP 서버): `docker build -t hwpai .` → `docker run -i --rm -v "$PWD:/data" hwpai` — AI 앱이 표준입출력으로 붙는다. 문서 폴더는 `/data/〈폴더〉`, 변환본은 그 옆 `/data/〈폴더〉_hwpx변환` 에 생긴다.
+
 자세한 절차·설정·한계: [docs/guide.md](docs/guide.md) · 다른 도구와 같은 표본으로 잰 비교: [docs/benchmark.md](docs/benchmark.md)
 
 ## 기능
@@ -93,6 +95,7 @@ PYTHONPATH=app python3 -m pytest -q tests     # 142개
 | `sample_data/` | 합성 HWP 4건 |
 | `docs/` | 구동 안내서·성능 비교·보안등급 안내 |
 | `*.bat` | Windows 실행 파일 |
+| `Dockerfile` · `glama.json` | MCP 서버 컨테이너 빌드 · Glama 목록 관리자 지정 |
 
 ## 라이선스
 
