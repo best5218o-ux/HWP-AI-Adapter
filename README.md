@@ -1,5 +1,7 @@
 # HWP AI 어댑터 (hwpai)
 
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/best5218o-ux/hwp-ai-adapter)
+
 **한글 프로그램 없이 옛 한글 문서까지 HWPX로 바꾸고, 바꾼 결과를 원본과 대조해 문서마다 검증서를 내는 도구**
 
 - 명령 이름 `hwpai` · 라이선스 MIT(저작권자 김영민) · 변환 엔진 rhwp(MIT, Edward Kim)를 소스에서 빌드해 고쳐 씀
